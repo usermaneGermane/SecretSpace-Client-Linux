@@ -19,8 +19,8 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 4 for Linux** (2.10.1), the same
-release as SecretSpace for Windows 4.12.1 (less Windows Hello). Coming from 1.x? Read
+**This README describes SecretSpace 4 for Linux** (2.11.0), the same
+release as SecretSpace for Windows 4.13.0 (less Windows Hello). Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
 [Upgrading from 0.x](#upgrading-from-0x). The 0.x line — one vault file per
@@ -79,7 +79,8 @@ describes each part in full:
   network at all.
 - **Sharing a vault** with other accounts of the same server (*Vaults →
   Members*: owner, editor or reader, a fingerprint check before the first
-  share, and *Remove* gives the vault a new key). Vault keys are signed, so
+  share, and *Remove* gives the vault a new key and takes the copy off the
+  removed member's devices at their next sync). Vault keys are signed, so
   a dishonest server cannot slip in a key of its own.
 - **Who changed what** (*Vaults → Activity*), a signed record in every
   vault — never of who viewed or copied a password.
@@ -114,6 +115,20 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 2.11: a removed member keeps no copy
+
+When an owner removes you from a shared vault — or deletes it — your
+devices delete their copy of it at their next sync, and say so: *no longer
+shared with you, so removed from this PC*. Before, the last copy stayed,
+marked. A vault you **own** is still kept when it disappears from the server
+(deleted on another of your devices, or lost by the server), so you can
+*Put back* — a sync never deletes an owner's vault.
+
+No app can take back what a removed member already saw, wrote down or
+exported, and a device that never syncs again keeps its copy: change the
+passwords that matter. Update every device to 2.11 (Windows 4.13, Android
+0.13) for this to hold everywhere.
 
 ## Fixed in 2.10.1: a quote inside an imported password
 
