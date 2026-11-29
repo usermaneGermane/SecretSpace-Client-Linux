@@ -19,8 +19,8 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 4 for Linux** (2.11.0), the same
-release as SecretSpace for Windows 4.13.0 (less Windows Hello). Coming from 1.x? Read
+**This README describes SecretSpace 4 for Linux** (2.11.1), the same
+release as SecretSpace for Windows 4.13.1 (less Windows Hello). Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
 [Upgrading from 0.x](#upgrading-from-0x). The 0.x line — one vault file per
@@ -115,6 +115,16 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## Fixed in 2.11.1: a removed vault that was put back blocked every sync
+
+Before 2.11, a removed member's copy was kept, marked, with **Put
+back**. Putting it back made the next sync try to upload it as a new
+vault, which the server refuses (it still holds that vault for its
+members): *The server already has another vault with the id of …*, and
+nothing synced. Now such a copy is deleted at the next sync, as a removed
+member's copy is (*no longer shared with you, so removed …*), and the sync
+goes on. **Put back** is offered only for a vault you own.
 
 ## New in 2.11: a removed member keeps no copy
 
