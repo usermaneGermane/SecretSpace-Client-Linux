@@ -19,8 +19,8 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 4 for Linux** (2.12.0), the same
-release as SecretSpace for Windows 4.14.0 (less Windows Hello). Coming from 1.x? Read
+**This README describes SecretSpace 4 for Linux** (2.12.1), the same
+release as SecretSpace for Windows 4.14.1 (less Windows Hello). Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
 [Upgrading from 0.x](#upgrading-from-0x). The 0.x line — one vault file per
@@ -147,6 +147,16 @@ SecretSpace Server 2.5.0 (Linux) / 2.4.0 (Windows) or newer; with an older
 server the button says so. An admin sees accounts and settings, **never what
 is in a vault**: the vaults are encrypted on the devices, and the server
 cannot read them either.
+
+## New in 2.12.1: removed from a shared vault? It goes at unlock
+
+Right after you unlock, the app asks the server which shared vaults you
+are still in, **every time** — it is not a setting. A vault you were
+removed from (or whose owner deleted it) goes from this device at once and
+the app says so: *No longer shared with you, so removed from this device*.
+Nothing else is synced by this check; **Sync when I unlock** still decides
+whether a full sync runs too. If the server cannot be reached, nothing
+changes and nothing is said.
 
 ## Fixed in 2.11.1: a removed vault that was put back blocked every sync
 
