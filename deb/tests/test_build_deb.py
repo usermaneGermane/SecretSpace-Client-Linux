@@ -58,8 +58,44 @@ def test_dpkg_orders_a_test_version_between_releases():
 
 def test_vendored_pins_are_exact():
     pins = dict(build_deb.vendored())
-    assert set(pins) == {"customtkinter", "darkdetect", "packaging"}
+    assert set(pins) == {"customtkinter", "darkdetect", "packaging",
+                         "kyber-py", "dilithium-py"}
     assert all(v and v[0].isdigit() for v in pins.values())
+
+
+def test_every_vendored_wheel_is_pinned_by_hash():
+    """pip --require-hashes refuses a line without one; this says which."""
+    with open(build_deb.VENDOR_FILE, encoding="utf-8") as f:
+        lines = [line.split("#", 1)[0].strip() for line in f]
+    pinned = [line for line in lines if line]
+    assert len(pinned) == len(build_deb.vendored())
+    for line in pinned:
+        hashes = [part for part in line.split() if part.startswith("--hash=")]
+        assert len(hashes) == 1, line
+        digest = hashes[0].split("sha256:", 1)[1]
+        assert len(digest) == 64 and int(digest, 16) >= 0, line
+
+
+def test_the_post_quantum_fallback_is_bundled():
+    """Ubuntu's python3-cryptography (3.4 on 22.04, 41 on 24.04) has no
+    ML-KEM / ML-DSA: the package brings kyber-py and dilithium-py, the same
+    versions that running from source installs (requirements.txt)."""
+    pins = dict(build_deb.vendored())
+    assert (pins["kyber-py"], pins["dilithium-py"]) == ("1.2.0", "1.5.1")
+    with open(os.path.join(build_deb.ROOT, "requirements.txt"), encoding="utf-8") as f:
+        wanted = dict(line.split("#", 1)[0].strip().split("==")
+                      for line in f if "==" in line.split("#", 1)[0])
+    assert wanted == {"kyber-py": pins["kyber-py"],
+                      "dilithium-py": pins["dilithium-py"]}
+    with open(os.path.join(build_deb.SOURCE_DIR, "pq_fallback.py"), encoding="utf-8") as f:
+        text = f.read()
+    assert "from kyber_py.ml_kem import ML_KEM_768" in text
+    assert "from dilithium_py.ml_dsa import ML_DSA_65" in text
+
+
+def test_the_fallback_module_goes_into_the_package(tree):
+    src = os.path.join(tree, "usr", "lib", "secretspace", "sourceFiles")
+    assert {"pq_fallback.py", "account_crypto.py"} <= set(os.listdir(src))
 
 
 def test_program_without_its_tests(tree):

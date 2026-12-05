@@ -19,8 +19,8 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 4 for Linux** (2.12.1), the same
-release as SecretSpace for Windows 4.14.1 (less Windows Hello). Coming from 1.x? Read
+**This README describes SecretSpace 4 for Linux** (2.13.0), the same
+release as SecretSpace for Windows 4.15.0 (less Windows Hello). Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
 [Upgrading from 0.x](#upgrading-from-0x). The 0.x line — one vault file per
@@ -115,6 +115,56 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 2.13: post-quantum protection
+
+A vault's key travels to its members wrapped to each member's public key.
+Until now that wrap used X25519 only, which a future quantum computer could
+break: someone who copies the server's store today could open those vault
+keys later. **Post-quantum protection** adds a second, quantum-safe layer.
+It is the same as in SecretSpace for Windows 4.15.
+
+- **The switch.** *Settings → Post-quantum → **Post-quantum protection***,
+  **off** by default. Turn it on once every device of the account runs this
+  version or newer: an older SecretSpace cannot open a key wrapped the new
+  way. Turning it on publishes the account's post-quantum public keys to
+  the server, once (they cannot be replaced, like the signing key). It needs
+  SecretSpace Server 2.6.0 (Linux) / 2.5.0 (Windows) or newer; with an
+  older server it says so and stays off. An account on no server just keeps
+  the choice for later.
+- **How.** The vault key is wrapped with **X25519 + ML-KEM-768** together
+  (hybrid): it stays secret as long as either holds. The post-quantum keys
+  come from the account's keyset, so every device has the same ones and
+  nothing new has to be kept. They are vouched for by the account's signing
+  key and by an **ML-DSA-65** signature, so your fingerprint does not change
+  and a server cannot swap them in: keys whose signatures do not check out
+  are ignored.
+- **When.** A new wrap is post-quantum when the server can keep it, the
+  member has published checked post-quantum keys (for you: your switch is
+  on) and the vault is in the current format; otherwise it is classic, as
+  before. Your new vaults, sharing and **Change key** all follow this.
+- **Members** shows each member's copy as *post-quantum* or *classic*, as
+  the server reports it (an older server does not: then only the copies
+  this PC wrapped are marked).
+- **Upgrade to post-quantum.** A key that was already wrapped the classic
+  way may already have been copied, so wrapping the same key again does not
+  help. For a vault you own whose members all have post-quantum keys,
+  *Members* offers **Upgrade to post-quantum**: it is **Change key** — a new
+  key, the vault re-encrypted, every copy wrapped post-quantum. It is never
+  done by itself.
+- **On Ubuntu 22.04 and 24.04.** ML-KEM and ML-DSA arrived in Python's
+  `cryptography` 48 and 49; Ubuntu 24.04 ships 41 (22.04: 3.4). Where the
+  system's `cryptography` has them, the app uses them; otherwise it uses
+  the pure-Python [kyber-py](https://github.com/GiacomoPope/kyber-py) and
+  [dilithium-py](https://github.com/GiacomoPope/dilithium-py) that the
+  package brings along (pinned by hash in `deb/vendor.txt`, like its other
+  libraries). Both give the same keys and wraps, held to the same test
+  vectors as the Windows app; the fallback is slower (from a few to about
+  fifty milliseconds per step, unnoticeable for a sync) and not constant-time,
+  which matters only to someone who can already time programs on your own
+  PC.
+
+Older wraps keep working; nothing changes until you turn the switch on.
 
 ## New in 2.12: the server admin window
 
@@ -514,7 +564,7 @@ vaults alone.
 | Installed file | What it is |
 | --- | --- |
 | `/usr/bin/secretspace` | starts the app |
-| `/usr/lib/secretspace/` | the program and the libraries it bundles (customtkinter, darkdetect, packaging — pinned by hash in `deb/vendor.txt`) |
+| `/usr/lib/secretspace/` | the program and the libraries it bundles (customtkinter, darkdetect, packaging, and kyber-py and dilithium-py for post-quantum protection — pinned by hash in `deb/vendor.txt`) |
 | `/usr/share/applications/secretspace.desktop` | the menu entry |
 | `/usr/share/icons/hicolor/*/apps/secretspace.png` | its icon, 16 to 512 px |
 
@@ -729,6 +779,10 @@ Windows and Linux apps, side by side with them:
   app; the window then says the server is too old.
 - **HTTPS with one command** needs server 2.2.1, and apps 4.0.1 / 2.0.1 to
   keep their sync state when the address changes.
+- **Post-quantum protection** needs Windows 4.15 and server 2.6.0 (Linux) /
+  2.5.0 (Windows). Turn it on only when every device of the account has an
+  app that has it: an older app cannot open a vault key wrapped
+  post-quantum. Older servers keep working; the switch then stays off.
 <!-- compatibility:end -->
 
 ## Versioning
@@ -754,14 +808,19 @@ the login and main windows as the run's artifact.
 The `deb` job, on Ubuntu 22.04 and 24.04, builds the package, installs it
 with apt, runs the tests on the system's own Python, Tk, cryptography and
 Pillow, runs the smoke test against the installed copy
-(`tools/smoke_gui.py --installed`), starts `secretspace` as the menu would, and
-removes the package again. The 24.04 run keeps the `.deb` as the
+(`tools/smoke_gui.py --installed`), checks that post-quantum protection
+works from the bundled kyber-py / dilithium-py, starts `secretspace` as the
+menu would, and removes the package again. The pytest job runs the
+post-quantum tests with both `cryptography`'s ML-KEM / ML-DSA and the
+fallback, held to the same vectors (`SECRETSPACE_PQ_BACKEND=fallback`
+forces the fallback). The 24.04 run keeps the `.deb` as the
 `secretspace-deb` artifact.
 
 **Staying in step with Windows.** The modules here began as copies of
 SecretSpace-Client-Windows's `sourceFiles/`; only `vault.py` (where data lives,
 file modes), `gui.py` (clipboard, window icon), `theme.py` (fonts),
-`version.py`, `password_generator.py` and the new `clipboard.py` differ. A
+`version.py`, `password_generator.py`, `account_crypto.py` (where ML-KEM /
+ML-DSA come from) and the new `clipboard.py` and `pq_fallback.py` differ. A
 fix to the shared logic — the vault, sync, importers — belongs in both
 repositories.
 

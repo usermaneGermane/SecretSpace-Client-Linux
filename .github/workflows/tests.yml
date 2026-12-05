@@ -109,6 +109,21 @@ jobs:
           ls /usr/lib/secretspace/sourceFiles/__pycache__   # compiled by postinst
       - name: The tests, on the system's Python, Tk, cryptography and Pillow
         run: PYTHONPATH=/usr/lib/secretspace/lib xvfb-run -a /usr/bin/python3 -m pytest -q
+      - name: Post-quantum from the bundled fallback (Ubuntu's cryptography has none)
+        run: |
+          /usr/bin/python3 -I - <<'EOF'
+          import sys
+          sys.path[:0] = ["/usr/lib/secretspace/sourceFiles", "/usr/lib/secretspace/lib"]
+          import account_crypto as ac
+          assert ac.pq_backend() == "fallback", ac.pq_backend()
+          ks = ac.new_keyset()
+          vault_id, key = ac.new_vault_id(), ac.new_vault_key()
+          wrapped = ac.wrap_key_pq(ac.public_key_of(ks), ac.mlkem_public_of(ks),
+                                   key, vault_id, "ci")
+          assert ac.unwrap_key(ks, wrapped, vault_id, "ci") == key
+          ac.verify_pq_keys(ac.signing_key_of(ks), "ci", ac.sign_pq_keys(ks, "ci"))
+          print("post-quantum:", ac.pq_backend())
+          EOF
       - name: Run the installed app
         run: xvfb-run -a -s "-screen 0 1280x800x24" /usr/bin/python3 -I tools/smoke_gui.py smoke-out --installed
       - name: The installed command line

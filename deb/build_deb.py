@@ -17,7 +17,9 @@ What the package holds:
     /usr/bin/secretspace-cli             the command line
     /usr/lib/secretspace/secretspace.py      the launcher behind them
     /usr/lib/secretspace/sourceFiles/    the program, without its tests
-    /usr/lib/secretspace/lib/            customtkinter, darkdetect, packaging
+    /usr/lib/secretspace/lib/            customtkinter, darkdetect, packaging,
+                                         kyber-py, dilithium-py (ML-KEM /
+                                         ML-DSA when cryptography has none)
     /usr/lib/secretspace/installed       the marker: data lives in
                                      ~/.local/share/secretspace, not here
     /usr/share/applications/secretspace.desktop

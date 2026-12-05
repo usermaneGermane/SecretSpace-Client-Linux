@@ -1,5 +1,7 @@
 # SecretSpace dependencies. Also needs Tk from the system: sudo apt install python3-tk
-cryptography>=42      # AES-GCM + PBKDF2 vault encryption
+cryptography>=42      # AES-GCM + PBKDF2 vault encryption; ML-KEM + ML-DSA from 49
+kyber-py==1.2.0       # ML-KEM-768 when cryptography is older than 49 (as deb/vendor.txt)
+dilithium-py==1.5.1   # ML-DSA-65 likewise
 argon2-cffi>=21.1     # Argon2id for 3.0 accounts (Ubuntu: python3-argon2; or cryptography>=44)
 customtkinter>=5.2    # modern UI toolkit
 Pillow>=10            # logo image rendering on the login screen
