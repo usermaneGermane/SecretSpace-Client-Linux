@@ -6,4 +6,9 @@
 # build_deb.py). Pinned by hash: build_deb.py refuses anything else.
 customtkinter==6.0.0 --hash=sha256:704fcbf1d2fca06bd7881b0afacfae72aed9864c9b6de2870e632e55eb3a0456
 darkdetect==0.8.0 --hash=sha256:a7509ccf517eaad92b31c214f593dbcf138ea8a43b2935406bbd565e15527a85
+# ML-KEM-768 / ML-DSA-65 in pure Python, used only when the system's
+# cryptography has none (Ubuntu 24.04: 41; they came in 48 / 49):
+# sourceFiles/pq_fallback.py. MIT OR Apache-2.0, and MIT.
+dilithium-py==1.5.1 --hash=sha256:21ab0cbd56e959d22b9dca59bd8af0e2a6f73703b14ad71d483ecf70438c73d7
+kyber-py==1.2.0 --hash=sha256:517f4c8f5009f5b4dfb8f4bfd0f6d631bf56e0cad3f709282e6450e5d8eda6aa
 packaging==26.3 --hash=sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c
