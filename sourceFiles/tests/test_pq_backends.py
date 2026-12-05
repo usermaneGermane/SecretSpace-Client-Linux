@@ -132,6 +132,36 @@ def test_every_vector_wrap_opens_with_each_backend(vectors, backend):
             ac.verify_pq_keys(unb64(v["signing_key"]), v["username"], v["fields"])
 
 
+def test_the_key_sig_vectors_with_each_backend(vectors, backend):
+    """Step 2a: the Windows app's key_sig_pq vectors -- the good ones verify,
+    the bad ones are no (and never raise) -- with this backend."""
+    cases = vectors["pq_key_sigs"]
+    assert sum(c["valid"] for c in cases) >= 3
+    assert sum(not c["valid"] for c in cases) >= 5
+    for c in cases:
+        if c["valid"]:
+            message = account_sync.key_message(c["vault_hex"], c["generation"],
+                                               c["member"], c["wrapped"],
+                                               c["signer"])
+            assert base64.b64encode(message).decode() == c["message"]
+        assert ac.verify_pq(unb64(c["mldsa_public"]), unb64(c["message"]),
+                            c["key_sig_pq"]) is c["valid"], c["why"]
+
+
+def test_sign_pq_round_trips_with_each_backend(vectors, backend):
+    owner = vectors["pq_keys"][0]
+    ks, public = owner["keyset"], unb64(owner["mldsa_public"])
+    message = unb64(vectors["pq_key_sigs"][0]["message"])
+    sig = ac.sign_pq(ks, message)
+    assert len(unb64(sig)) == ac.MLDSA_SIG_LEN
+    assert ac.sign_pq(ks, message) != sig            # hedged: new each time
+    assert ac.verify_pq(public, message, sig)
+    assert not ac.verify_pq(public, message + b"x", sig)
+    assert not ac.verify_pq(public[:-1], message, sig)
+    assert not ac.verify_pq(unb64(vectors["pq_keys"][1]["mldsa_public"]),
+                            message, sig)
+
+
 def test_a_wrap_round_trips_with_each_backend(backend):
     ks = ac.new_keyset()
     vault_id, key = ac.new_vault_id(), ac.new_vault_key()
@@ -189,6 +219,26 @@ def test_keys_and_signatures_agree_across_backends(monkeypatch):
             ac.verify_pq_keys(signing, "alex", dict(
                 made[signer][2],
                 pq_sig_mldsa=base64.b64encode(bytes(forged)).decode()))
+
+
+@both
+def test_key_sigs_verify_across_backends(monkeypatch):
+    ks = ac.new_keyset()
+    message = b"a key message"
+    sigs = {}
+    for name in (ac.PQ_NATIVE, ac.PQ_FALLBACK):
+        using(monkeypatch, name)
+        sigs[name] = (ac.mldsa_public_of(ks), ac.sign_pq(ks, message))
+    assert sigs[ac.PQ_NATIVE][0] == sigs[ac.PQ_FALLBACK][0]
+    public = sigs[ac.PQ_NATIVE][0]
+    for signer, checker in ((ac.PQ_FALLBACK, ac.PQ_NATIVE),
+                            (ac.PQ_NATIVE, ac.PQ_FALLBACK)):
+        using(monkeypatch, checker)
+        assert ac.verify_pq(public, message, sigs[signer][1])
+        forged = bytearray(unb64(sigs[signer][1]))
+        forged[100] ^= 1
+        assert not ac.verify_pq(public, message,
+                                base64.b64encode(bytes(forged)).decode())
 
 
 @both
