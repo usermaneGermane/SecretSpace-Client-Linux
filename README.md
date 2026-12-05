@@ -19,8 +19,8 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 4 for Linux** (2.13.0), the same
-release as SecretSpace for Windows 4.15.0 (less Windows Hello). Coming from 1.x? Read
+**This README describes SecretSpace 4 for Linux** (2.14.0), the same
+release as SecretSpace for Windows 4.16.0 (less Windows Hello). Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
 [Upgrading from 0.x](#upgrading-from-0x). The 0.x line — one vault file per
@@ -115,6 +115,27 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 2.14: post-quantum signatures on vault keys
+
+Every copy of a vault key on the server carries its owner's signature, so a
+server cannot hand out a key of its own making. With **Post-quantum
+protection** on, that signature now comes twice: **Ed25519** as before and
+**ML-DSA-65** over the same thing, so it holds against a quantum forger too.
+It is the same as in SecretSpace for Windows 4.16.
+
+- Written at new vaults, sharing and **Change key**, once your post-quantum
+  keys are published and the server keeps the new signature (SecretSpace
+  Server 2.7.0 Linux / 2.6.0 Windows or newer); with an older server
+  nothing changes.
+- Keys you signed earlier get the second signature at your next sync, with
+  no new key.
+- A key whose post-quantum signature does not check out against the
+  signer's checked post-quantum keys is **refused**, and nothing is changed.
+  A key with no post-quantum signature is taken on Ed25519 alone, as before.
+- On Ubuntu 22.04 and 24.04 the ML-DSA signatures come from the bundled
+  dilithium-py when the system's `cryptography` lacks ML-DSA, as for
+  post-quantum protection in 2.13 below.
 
 ## New in 2.13: post-quantum protection
 
@@ -779,10 +800,13 @@ Windows and Linux apps, side by side with them:
   app; the window then says the server is too old.
 - **HTTPS with one command** needs server 2.2.1, and apps 4.0.1 / 2.0.1 to
   keep their sync state when the address changes.
-- **Post-quantum protection** needs Windows 4.15 and server 2.6.0 (Linux) /
-  2.5.0 (Windows). Turn it on only when every device of the account has an
-  app that has it: an older app cannot open a vault key wrapped
-  post-quantum. Older servers keep working; the switch then stays off.
+- **Post-quantum protection** needs server 2.6.0 (Linux) / 2.5.0 (Windows)
+  and Windows 4.15, Linux 2.13, Android 1.1 or iPhone 0.2.1 (iOS 26). Turn
+  it on only when every device of the account has an app that has it: an
+  older app cannot open a vault key wrapped post-quantum. Older servers keep
+  working; the switch then stays off. Post-quantum signatures on vault keys
+  need server 2.7.0 (Linux) / 2.6.0 (Windows) and Windows 4.16; an app
+  without them still accepts the key by its classic signature.
 <!-- compatibility:end -->
 
 ## Versioning
