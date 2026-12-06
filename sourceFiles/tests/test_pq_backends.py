@@ -94,12 +94,29 @@ def test_naming_a_backend_that_is_missing_gives_none(monkeypatch):
     assert ac.pq_backend() == ""
 
 
-def test_without_either_the_switch_cannot_be_turned_on(monkeypatch):
-    """Without either, the app goes on as before, with classic wraps."""
+def test_without_either_nothing_is_wrapped_and_settings_says_so(monkeypatch):
+    """5.0 has no switch and no classic wraps: without either backend no
+    vault key is wrapped (a clear error), no keys are published, and
+    Settings says post-quantum is unavailable."""
     monkeypatch.setattr(ac, "_native_pq", lambda: None)
     monkeypatch.setattr(ac, "_fallback_pq", lambda: None)
     with pytest.raises(account_sync.SyncError, match="post-quantum"):
-        account_sync.set_pq_protection(object(), True)
+        account_sync._wrap(object(), object(), ac.new_vault_key(),
+                           ac.new_vault_id(), ac.NOW, "alex")
+
+    class Server:
+        def has_pq(self):
+            return True
+
+        def me(self):
+            raise AssertionError("nothing is asked of the server")
+    assert account_sync.publish_pq_keys(object(), Server()) is False
+    import dialogs
+    assert "no post-quantum" in dialogs.pq_hint(object())
+    # The account's own fingerprint is then the 4.x one (no PQ keys here).
+    ks = ac.new_keyset()
+    assert ac.own_fingerprint(ks) == ac.fingerprint(
+        ac.public_key_of(ks) + ac.signing_key_of(ks))
 
 
 # ===========================================================================
@@ -179,6 +196,32 @@ def test_the_change_seal_vectors_with_each_backend(vectors, backend,
         checks = [l["id"] for l in lines if changelog.pq_checked(
             l, [seal], vault_hex, authors[l["by"]]["mldsa_public"])]
         assert checks == c["checks"], c["why"]
+
+
+def test_the_fingerprint_v2_vectors_with_each_backend(vectors, backend):
+    """5.0 (DESIGN-PQC.md §14 item 6): the Windows app's fingerprint v2
+    vectors. The PQ public keys this backend derives from the keyset are
+    the vector's, so the hashed bytes, the SHA-256 and the digits all
+    match, through fingerprint_v2, account_fingerprint and own_fingerprint
+    alike; without the PQ keys it is still the 4.x number."""
+    cases = vectors["fingerprint_v2"]
+    assert len(cases) >= 3
+    for v in cases:
+        ks = v["keyset"]
+        x, ed = unb64(v["public_key"]), unb64(v["signing_key"])
+        kem, dsa = ac.mlkem_public_of(ks), ac.mldsa_public_of(ks)
+        assert (ac.public_key_of(ks), ac.signing_key_of(ks)) == (x, ed)
+        assert kem == unb64(v["mlkem_public"]), v["username"]
+        assert dsa == unb64(v["mldsa_public"]), v["username"]
+        hashed = ac.NOW.label("fingerprint v2") + x + ed + kem + dsa
+        assert v["label"].encode("ascii") == ac.NOW.label("fingerprint v2")
+        assert hashed == unb64(v["hashed"])
+        assert hashlib.sha256(hashed).hexdigest() == v["sha256"]
+        assert ac.fingerprint_v2(x, ed, kem, dsa) == v["fingerprint_v2"]
+        assert ac.account_fingerprint(x, ed, kem, dsa) == v["fingerprint_v2"]
+        assert ac.own_fingerprint(ks) == v["fingerprint_v2"]
+        assert ac.account_fingerprint(x, ed) == v["fingerprint_v1"]
+        assert v["fingerprint_v1"] != v["fingerprint_v2"]
 
 
 def test_a_seal_round_trips_with_each_backend(vectors, backend, monkeypatch):
