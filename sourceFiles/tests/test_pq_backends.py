@@ -12,6 +12,7 @@ where only the fallback is there; the pytest job and a PC with cryptography
 """
 
 import base64
+import hashlib
 import json
 import os
 
@@ -19,6 +20,7 @@ import pytest
 
 import account_crypto as ac
 import account_sync
+import changelog
 from account_crypto import CryptoError
 
 VECTORS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures",
@@ -148,6 +150,59 @@ def test_the_key_sig_vectors_with_each_backend(vectors, backend):
                             c["key_sig_pq"]) is c["valid"], c["why"]
 
 
+def test_the_change_seal_vectors_with_each_backend(vectors, backend,
+                                                    monkeypatch):
+    """Step 2b: the Windows app's change-log seals -- ids, messages, which
+    verify and which lines each one checks -- with this backend. The
+    verify cache is emptied so this backend does every check itself."""
+    monkeypatch.setattr(changelog, "_CHECKED", {})
+    group = vectors["pq_change_seals"]
+    vault_hex = group["vault_hex"]
+    authors = {who: {k: unb64(v) for k, v in keys.items()}
+               for who, keys in group["authors"].items()}
+    lines = group["lines"]
+    cases = group["seals"]
+    assert sum(c["sig_valid"] for c in cases) >= 3
+    assert sum(not c["sig_valid"] for c in cases) >= 3
+    for c in cases:
+        seal = c["seal"]
+        assert (seal["id"] == hashlib.sha256(unb64(seal["sig_pq"]))
+                .hexdigest()[:16]) is c["id_valid"], c["why"]
+        message = base64.b64encode(changelog.seal_message(vault_hex, seal))
+        assert message.decode() == c["message"], c["why"]
+        if c["id_valid"]:       # then the signature alone decides
+            assert ac.verify_pq(authors[seal["by"]]["mldsa_public"],
+                                unb64(c["message"]), seal["sig_pq"]) \
+                is c["sig_valid"], c["why"]
+        assert changelog.seal_valid(seal, vault_hex, authors[seal["by"]][
+            "mldsa_public"]) is c["sig_valid"], c["why"]
+        checks = [l["id"] for l in lines if changelog.pq_checked(
+            l, [seal], vault_hex, authors[l["by"]]["mldsa_public"])]
+        assert checks == c["checks"], c["why"]
+
+
+def test_a_seal_round_trips_with_each_backend(vectors, backend, monkeypatch):
+    """A seal this backend makes over the vector lines checks them, and only
+    them, with the author's vector key."""
+    monkeypatch.setattr(changelog, "_CHECKED", {})
+    group = vectors["pq_change_seals"]
+    vault_hex, lines = group["vault_hex"], group["lines"]
+    alex = vectors["pq_keys"][0]
+    assert alex["username"] == "alex"
+    seal = changelog.make_seal(alex["keyset"], vault_hex, "alex", lines)
+    mine = [l["id"] for l in lines if l["by"] == "alex"]
+    assert [p[0] for p in seal["covers"]] == mine
+    assert seal["id"] == hashlib.sha256(unb64(seal["sig_pq"])).hexdigest()[:16]
+    public = unb64(alex["mldsa_public"])
+    assert changelog.seal_valid(seal, vault_hex, public)
+    assert [l["id"] for l in lines if changelog.pq_checked(
+        l, [seal], vault_hex, public)] == mine
+    assert changelog.make_seal(alex["keyset"], vault_hex, "alex", lines,
+                               [seal]) is None        # all covered now
+    other = unb64(vectors["pq_keys"][1]["mldsa_public"])
+    assert not changelog.seal_valid(seal, vault_hex, other)
+
+
 def test_sign_pq_round_trips_with_each_backend(vectors, backend):
     owner = vectors["pq_keys"][0]
     ks, public = owner["keyset"], unb64(owner["mldsa_public"])
@@ -239,6 +294,31 @@ def test_key_sigs_verify_across_backends(monkeypatch):
         forged[100] ^= 1
         assert not ac.verify_pq(public, message,
                                 base64.b64encode(bytes(forged)).decode())
+
+
+@both
+def test_change_seals_verify_across_backends(vectors, monkeypatch):
+    """A seal made with one backend checks with the other: one account may
+    have a device with each."""
+    group = vectors["pq_change_seals"]
+    vault_hex, lines = group["vault_hex"], group["lines"]
+    alex = vectors["pq_keys"][0]
+    public = unb64(alex["mldsa_public"])
+    mine = [l["id"] for l in lines if l["by"] == "alex"]
+    for maker, checker in ((ac.PQ_FALLBACK, ac.PQ_NATIVE),
+                           (ac.PQ_NATIVE, ac.PQ_FALLBACK)):
+        using(monkeypatch, maker)
+        seal = changelog.make_seal(alex["keyset"], vault_hex, "alex", lines)
+        using(monkeypatch, checker)
+        monkeypatch.setattr(changelog, "_CHECKED", {})
+        assert changelog.seal_valid(seal, vault_hex, public)
+        assert [l["id"] for l in lines if changelog.pq_checked(
+            l, [seal], vault_hex, public)] == mine
+        forged = bytearray(unb64(seal["sig_pq"]))
+        forged[100] ^= 1
+        sig = base64.b64encode(bytes(forged)).decode()
+        bad = dict(seal, sig_pq=sig, id=changelog.seal_id_of(sig))
+        assert not changelog.seal_valid(bad, vault_hex, public)
 
 
 @both
