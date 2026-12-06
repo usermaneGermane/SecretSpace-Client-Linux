@@ -19,8 +19,8 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 4 for Linux** (2.14.0), the same
-release as SecretSpace for Windows 4.16.0 (less Windows Hello). Coming from 1.x? Read
+**This README describes SecretSpace 4 for Linux** (2.15.0), the same
+release as SecretSpace for Windows 4.17.0 (less Windows Hello). Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
 [Upgrading from 0.x](#upgrading-from-0x). The 0.x line — one vault file per
@@ -115,6 +115,29 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 2.15: post-quantum seals on the change log
+
+Every line of a vault's **Activity** is signed by the account that made it
+(Ed25519), so nobody can write a line under someone else's name. With
+**Post-quantum protection** on, your lines now also get a **seal**: at each
+sync, one **ML-DSA-65** signature over all of your lines that are not
+sealed yet (their ids and a hash of exactly what each line says). It is the
+same as in SecretSpace for Windows 4.17.
+
+- In *Vaults → Activity*, a line checked by its author's seal shows
+  **· post-quantum** next to it. For another member's lines that needs their
+  checked post-quantum keys on this PC: **Check signatures** fetches them.
+- A seal that does not check out is ignored, and Activity says so under the
+  list; it never makes a line look forged. Whether a line is genuine is
+  still decided by its own signature.
+- One seal per sync, not one signature per line: about 4.4 KB per seal, at
+  most 200 seals per vault, and a seal goes once none of its lines is left
+  in the log. An older SecretSpace keeps the seals as they are.
+- Nothing changes on the server: the seals travel inside the encrypted vault.
+- On Ubuntu 22.04 and 24.04 the ML-DSA seals come from the bundled
+  dilithium-py when the system's `cryptography` lacks ML-DSA (Ubuntu 24.04
+  ships 41), as for post-quantum protection in 2.13 below.
 
 ## New in 2.14: post-quantum signatures on vault keys
 
