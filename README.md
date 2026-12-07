@@ -19,9 +19,11 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 5 for Linux** (5.0.0): SecretSpace 4
+**This README describes SecretSpace 5 for Linux** (5.1.0): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
-release as SecretSpace for Windows 5.0.0 (less Windows Hello). From 5.0
+release as SecretSpace for Windows 5.0.0 (less Windows Hello); in 5.1
+[server admin moved to the server's web page](#new-in-51-server-admin-moved-to-the-servers-web-page),
+as in SecretSpace for Windows 5.1.0. From 5.0
 every SecretSpace app and server has the same version number. Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
@@ -118,6 +120,24 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 5.1: server admin moved to the server's web page
+
+The *Server admin* window is gone from the app (it was there from 2.12 to
+5.0). The server is now managed on its own web page, which SecretSpace
+Server 5.1 serves on port 443 of the same machine, with its own admin
+passwords (`secretspace-setup admin password NAME` on the server); the
+server's command-line administration stays as it was. It is the same
+change as in SecretSpace for Windows 5.1.0.
+
+*Settings → Sync → Server admin → **Open server admin page*** opens
+`https://<your server>/admin` in your default browser: the host of the
+account's sync address, always https, port 443. Like an entry's web
+address, only an http/https address is ever handed to the browser. The app
+no longer calls the server's admin API (`/v2/admin`) at all. A 5.0 app that
+still has the window gets a 410 from a 5.1 server, telling it where the
+page is; syncing is not affected. 5.1 works with server 5.0 and 5.1
+alike: only the page needs 5.1.
 
 ## SecretSpace 5.0: post-quantum only
 
@@ -282,9 +302,12 @@ the switch on; 5.0 has no switch.
 
 ## New in 2.12: the server admin window
 
-*Settings → Sync → **Server admin…*** manages the SecretSpace Server the
+*(Removed in 5.1: the server's [web page](#new-in-51-server-admin-moved-to-the-servers-web-page)
+does this now. What follows is how the window worked in 2.12 - 5.0.)*
+
+*Settings → Sync → **Server admin…*** managed the SecretSpace Server the
 account syncs with, without a terminal on the server. After your master
-password it shows four parts:
+password it showed four parts:
 
 - **Status** — the server's version, since when it runs, its platform, the
   disk (free / total), the numbers of accounts and vaults, HTTPS with the
@@ -303,12 +326,12 @@ password it shows four parts:
 - **Log** — logins, failed logins, recoveries, accounts made and every admin
   action, newest first, and the server's recent requests.
 
-The window is off until the server's own admin names an admin account, once,
+The window was off until the server's own admin named an admin account, once,
 on the server: `sudo secretspace-setup admin add NAME` (Linux; on a Windows
 server `SecretSpace-Server-Setup.exe admin add NAME` from an administrator
-terminal). Nobody can make themselves an admin over the network. It needs
+terminal). Nobody could make themselves an admin over the network. It needed
 SecretSpace Server 2.5.0 (Linux) / 2.4.0 (Windows) or newer; with an older
-server the button says so. An admin sees accounts and settings, **never what
+server the button said so. An admin saw accounts and settings, **never what
 is in a vault**: the vaults are encrypted on the devices, and the server
 cannot read them either.
 
@@ -807,6 +830,7 @@ Where that README names a Windows version, read the Linux one beside it:
 | 3.1.0 | 1.1.0 | the new look, released: everything from the 3.1 / 1.1 alpha rows |
 | 4.0.0 | 2.0.0 | nothing carries the project's old name any more: a new file format, accounts from 1.x are converted (Server 2.1.0) |
 | 5.0.0 | 5.0.0 | post-quantum only; from here every app and server has the same version (Server 5.0.0) |
+| 5.1.0 | 5.1.0 | the Server admin window replaced by a link to the server's admin web page (Server 5.1.0) |
 
 (0.2.0 added the `.deb` package, which has no Windows counterpart.)
 
