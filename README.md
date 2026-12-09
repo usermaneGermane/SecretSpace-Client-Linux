@@ -19,7 +19,7 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 5 for Linux** (5.1.0): SecretSpace 4
+**This README describes SecretSpace 5 for Linux** (5.1.1): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
 release as SecretSpace for Windows 5.0.0 (less Windows Hello); in 5.1
 [server admin moved to the server's web page](#new-in-51-server-admin-moved-to-the-servers-web-page),
@@ -138,6 +138,17 @@ no longer calls the server's admin API (`/v2/admin`) at all. A 5.0 app that
 still has the window gets a 410 from a 5.1 server, telling it where the
 page is; syncing is not affected. 5.1 works with server 5.0 and 5.1
 alike: only the page needs 5.1.
+
+**Each vault's short id (5.1.1).** The admin page lists vaults by a short
+id — the first 8 characters of the vault's id, such as `4c7f7ed9` — because
+a vault's name is encrypted and the server never sees it. So the
+**Vaults** window shows that same id, quietly, under every vault that is on
+the account's server: *Vault ID  4c7f7ed9*. Hover over it for the whole
+id; click it to copy the whole id. A vault only on this PC (no server yet,
+or not synced yet, or gone from the server) shows none.
+`secretspace-cli vaults` adds it to each line too:
+`Work  (3 entries, shared, Vault ID 4c7f7ed9)`. It is the same change as in
+SecretSpace for Windows 5.1.1.
 
 ## SecretSpace 5.0: post-quantum only
 
@@ -831,6 +842,7 @@ Where that README names a Windows version, read the Linux one beside it:
 | 4.0.0 | 2.0.0 | nothing carries the project's old name any more: a new file format, accounts from 1.x are converted (Server 2.1.0) |
 | 5.0.0 | 5.0.0 | post-quantum only; from here every app and server has the same version (Server 5.0.0) |
 | 5.1.0 | 5.1.0 | the Server admin window replaced by a link to the server's admin web page (Server 5.1.0) |
+| 5.1.1 | 5.1.1 | the Vaults window and `secretspace-cli vaults` show each server vault's short id, as the server's admin page lists it |
 
 (0.2.0 added the `.deb` package, which has no Windows counterpart.)
 
