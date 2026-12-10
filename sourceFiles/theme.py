@@ -10,7 +10,6 @@ Pillow drawing needs one colour, which :func:`pick` chooses.
 """
 
 import os
-import sys
 
 import customtkinter as ctk
 
@@ -137,16 +136,12 @@ TILE_PALETTE = [
 
 
 def asset_candidates(name):
-    """Possible locations for a bundled asset: PyInstaller bundle, the script
-    directory, the current dir, and the legacy dist/ folder."""
-    paths = []
-    meipass = getattr(sys, "_MEIPASS", None)
-    if meipass:
-        paths.append(os.path.join(meipass, name))
-    paths.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), name))
-    paths.append(name)
-    paths.append(os.path.join("dist", name))
-    return paths
+    """Possible locations for an asset that ships with the app: the script
+    directory (sourceFiles/ in a checkout, /usr/lib/secretspace/sourceFiles
+    in the .deb, which runs the Python source as it is), then the current
+    dir."""
+    return [os.path.join(os.path.dirname(os.path.abspath(__file__)), name),
+            name]
 
 
 def _load_fonts():

@@ -2,10 +2,11 @@
 Talking to the sync server.
 
 Deliberately built on urllib from the standard library rather than requests:
-the app ships as a PyInstaller bundle, and every dependency added here is
-another package the build has to find and another way for the exe to fail on
-a machine that cannot be debugged remotely. There is nothing here requests
-would do better.
+the app ships as a .deb of its Python source, run by the system's python3
+(deb/build_deb.py), and every dependency added here is another package that
+Ubuntu has to provide or the .deb has to bundle (deb/vendor.txt), and another
+way for the app to fail on a machine that cannot be debugged remotely. There
+is nothing here requests would do better.
 
 What crosses the network is the vault blob exactly as it sits on disk --
 AES-256-GCM ciphertext. The master password is never sent, and the key is

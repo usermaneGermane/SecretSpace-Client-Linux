@@ -19,7 +19,7 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 5 for Linux** (5.1.1): SecretSpace 4
+**This README describes SecretSpace 5 for Linux** (5.1.2): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
 release as SecretSpace for Windows 5.0.0 (less Windows Hello); in 5.1
 [server admin moved to the server's web page](#new-in-51-server-admin-moved-to-the-servers-web-page),
@@ -132,7 +132,8 @@ change as in SecretSpace for Windows 5.1.0.
 
 *Settings → Sync → Server admin → **Open server admin page*** opens
 `https://<your server>/admin` in your default browser: the host of the
-account's sync address, always https, port 443. Like an entry's web
+account's sync address, always https, port 443 (from 5.1.2: the port
+the server gives, see below). Like an entry's web
 address, only an http/https address is ever handed to the browser. The app
 no longer calls the server's admin API (`/v2/admin`) at all. A 5.0 app that
 still has the window gets a 410 from a 5.1 server, telling it where the
@@ -149,6 +150,17 @@ or not synced yet, or gone from the server) shows none.
 `secretspace-cli vaults` adds it to each line too:
 `Work  (3 entries, shared, Vault ID 4c7f7ed9)`. It is the same change as in
 SecretSpace for Windows 5.1.1.
+
+**The admin page's port (5.1.2).** The button now opens the page on the
+port the server says it runs on: SecretSpace Server 5.1.6 gives it in its
+`/health` reply, and the address leaves out `:port` when it is 443
+(`https://<your server>:8443/admin` otherwise). When the server says its
+page is off, the row says *The server's admin page is off* and its button
+opens nothing. An older server does not say, and the app assumes 443 as
+before. The row is there only for a server that has an admin page (one that
+lists `admin-web` among its features, 5.1.0 or newer); before a sync since
+the unlock has asked, pressing the button asks the server first. It is the same
+change as in SecretSpace for Windows 5.1.2.
 
 ## SecretSpace 5.0: post-quantum only
 
@@ -805,7 +817,30 @@ with the Secret Key from your Emergency Kit.
   installer does: a menu entry, data in your home folder, removal that keeps
   the vaults. Unlike the Windows installer it does not offer to move a vault
   from a copy run from source — copy the `vault` folder into
-  `~/.local/share/secretspace` yourself.
+  `~/.local/share/secretspace` yourself. It holds the program as Python
+  source, run by the system's `python3`, with only pure-Python libraries
+  bundled; the Windows app is a compiled exe. Updates come through `apt`
+  (see [Updates](#updates)), not a download page.
+- **No Windows Hello.** SecretSpace for Windows (4.12 on) can open a locked
+  account again with a fingerprint, face or Windows PIN
+  (*Settings → Security → Unlock with Windows Hello*). Linux has no
+  counterpart: after a lock you type the master password again, and that
+  row is not in Settings.
+- **How this PC keeps your Secret Key.** Windows keeps it under DPAPI, tied
+  to the Windows user. Linux keeps it in `account.json` encrypted under the
+  master password (Argon2id, then AES-GCM), so no keyring daemon is needed;
+  a stolen account folder is then as strong as the master password. A
+  folder copied from Windows asks for the Emergency Kit once.
+- **Post-quantum on an older `cryptography`.** The Windows app always has
+  `cryptography` 49 with ML-KEM and ML-DSA. Ubuntu 22.04 and 24.04 ship an
+  older one, so the package's bundled kyber-py and dilithium-py do that work
+  (see [New in 2.13](#new-in-213-post-quantum-protection)): the same keys
+  and signatures, a little slower.
+- **Private files.** The account and vault files are readable by your user
+  only (`600`, folders `700`); on Windows the folder's permissions come from
+  `%APPDATA%`.
+- **The command line on the PATH.** The package installs `secretspace-cli`
+  in `/usr/bin`, beside `secretspace`.
 
 Everything else — syncing, the archive, revision history, 2FA codes,
 importing from other password managers, and the security notes and limits — works and
@@ -843,6 +878,7 @@ Where that README names a Windows version, read the Linux one beside it:
 | 5.0.0 | 5.0.0 | post-quantum only; from here every app and server has the same version (Server 5.0.0) |
 | 5.1.0 | 5.1.0 | the Server admin window replaced by a link to the server's admin web page (Server 5.1.0) |
 | 5.1.1 | 5.1.1 | the Vaults window and `secretspace-cli vaults` show each server vault's short id, as the server's admin page lists it |
+| 5.1.2 | 5.1.2 | the admin page link uses the port the server gives (Server 5.1.6), says when the page is off, and is offered only by a server that has the page |
 
 (0.2.0 added the `.deb` package, which has no Windows counterpart.)
 
@@ -933,7 +969,7 @@ accounts as the Windows and Linux apps, side by side with them:
   with web admins set by `secretspace-setup admin password NAME`. The app
   window (Windows 4.14 - 5.0, Linux 2.12 - 5.0) is gone; on a 5.1 server it
   says where the page is. The 5.1 apps only link to the page. Server 5.1
-  serves every 5.0 app; Android and iPhone stay 5.0.
+  serves every 5.0 app; Android and iPhone are 5.1 from 5.1.1.
 - **HTTPS with one command** needs server 2.2.1, and apps 4.0.1 / 2.0.1 to
   keep their sync state when the address changes.
 - **SecretSpace 5.0 is post-quantum only.** Server 5.0.0 refuses apps older
