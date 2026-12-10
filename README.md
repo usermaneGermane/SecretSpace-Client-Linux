@@ -19,7 +19,7 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 5 for Linux** (5.1.2): SecretSpace 4
+**This README describes SecretSpace 5 for Linux** (5.1.3): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
 release as SecretSpace for Windows 5.0.0 (less Windows Hello); in 5.1
 [server admin moved to the server's web page](#new-in-51-server-admin-moved-to-the-servers-web-page),
@@ -120,6 +120,29 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 5.1.3: faster
+
+The same app, with less waiting on an account with many entries (measured on
+464 entries in four vaults). It is the same change as in SecretSpace for
+Windows 5.1.3.
+
+- **Search, sort and the end of a sync** no longer repaint every row of the
+  list: only the rows whose selection changed are painted again.
+- **Saving an entry, or a sync that brought a change,** builds again only the
+  rows of entries that changed, not every row of the vault.
+- **Picking a vault** in the list on the left hides the rows of the others
+  instead of throwing them away, so going back to *All vaults* (or to a
+  vault already shown) is immediate.
+- **Opening an entry** no longer builds its earlier versions:
+  *Show history (N)* under *History* unfolds them.
+- **A sync logs in once.** It used to log in again for every vault (a
+  health check, a login and a session left open on the server each time);
+  now one session serves the whole sync and is logged out at its end. A
+  session that ends half-way (it expired, or another device ended it) is
+  logged in again once, and the sync carries on. A shared vault's member
+  list is asked for once per sync instead of twice; nothing of it is kept
+  from one sync to the next.
 
 ## New in 5.1: server admin moved to the server's web page
 
@@ -879,6 +902,7 @@ Where that README names a Windows version, read the Linux one beside it:
 | 5.1.0 | 5.1.0 | the Server admin window replaced by a link to the server's admin web page (Server 5.1.0) |
 | 5.1.1 | 5.1.1 | the Vaults window and `secretspace-cli vaults` show each server vault's short id, as the server's admin page lists it |
 | 5.1.2 | 5.1.2 | the admin page link uses the port the server gives (Server 5.1.6), says when the page is off, and is offered only by a server that has the page |
+| 5.1.3 | 5.1.3 | faster: the list repaints and rebuilds only what changed, keeps other vaults' rows, history folded; one login per sync |
 
 (0.2.0 added the `.deb` package, which has no Windows counterpart.)
 
