@@ -12,7 +12,7 @@ gives the exe four plain numbers.
 
 import re
 
-__version__ = "5.1.3"
+__version__ = "5.1.4"
 
 #: Which app this is, for the server and for "needs at least" (9c).
 PLATFORM = "linux"

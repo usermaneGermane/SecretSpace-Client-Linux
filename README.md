@@ -19,7 +19,7 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 5 for Linux** (5.1.3): SecretSpace 4
+**This README describes SecretSpace 5 for Linux** (5.1.4): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
 release as SecretSpace for Windows 5.0.0 (less Windows Hello); in 5.1
 [server admin moved to the server's web page](#new-in-51-server-admin-moved-to-the-servers-web-page),
@@ -120,6 +120,24 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 5.1.4: the list is there at once
+
+The list of entries no longer fills in chunk after chunk. It builds only the
+rows that fit on screen (about a dozen) and shows in them whatever entries
+you scroll to, so a long account is listed at once: on 464 entries in four
+vaults, unlocking to a full list took 8-17 s and now takes under half a
+second, and 2000 entries cost the same. The rows look as before, and
+search, sort, the vault picker, the shared mark and each row's vault name
+work as before.
+
+- **The keyboard** moves through the list once a row was clicked: Up and
+  Down, Page Up and Page Down, Home and End; the picked entry is scrolled
+  into view. A letter typed there goes on in the search box.
+- **The list follows the selected entry:** after a save, a sync or a search
+  the selected row stays where it was on screen; an entry that moved (an
+  edit puts it first in *Recently modified*) is followed. Picking another
+  vault starts at the top.
 
 ## New in 5.1.3: faster
 

@@ -7,7 +7,10 @@ CI runs it under a virtual display:
 
     xvfb-run -s "-screen 0 1280x800x24" python tools/smoke_gui.py OUT_DIR
 
-It writes login.png, main.png, settings.png and entry.png to OUT_DIR and
+It writes login.png, main.png, settings.png and entry.png to OUT_DIR, and
+list-*.png: the list of ~60 entries in two vaults, dark and light (All
+vaults with each row's vault name, one vault without, a selected row, the
+list scrolled to the middle, the last entry picked with the keyboard). It
 exits non-zero if a step failed. It never touches a real vault: everything
 lives in a temporary folder.
 
@@ -88,7 +91,19 @@ def main(out_dir):
     fresh = vault.add_account(data, "recent.example", "alice", "new-secret")
     vault.archive_account(data, fresh["id"])
     vault.set_archive_purge_days(data, 30)
+    # A list long enough to scroll: ~60 entries in two vaults, some with a
+    # note or a 2FA code (the marks under the name).
+    for n in range(32):
+        vault.add_account(data, f"Service {n:02d}.example", f"user{n}",
+                          "pw", notes="note" if n % 4 == 0 else "")
     account.save_vault(data)
+    work = account.create_vault("Work").hex
+    file = account.vault_file(work)
+    work_data = file.load()
+    for n in range(26):
+        vault.add_account(work_data, f"Work tool {n:02d}", f"alice.w{n}", "pw",
+                          totp="JBSWY3DPEHPK3PXP" if n % 5 == 0 else "")
+    file.save(work_data)
 
     root = make_root()
     app = PasswordManagerGUI(root)
@@ -112,8 +127,80 @@ def main(out_dir):
         on_disk = {a["id"] for a in app.account.load_vault()["accounts"]}
         check("old archived entry purged at unlock", old["id"] not in on_disk)
         check("recent archived entry kept", fresh["id"] in on_disk)
-        app.settings_dialog()
-        root.after(1500, step_settings)
+        root.after(300, step_list)
+
+    def step_list():
+        """The list on a real display (5.1.4: only the rows on screen are
+        built), dark and light, each view saved as a picture."""
+        import entry_list
+        from gui import ALL_VAULTS
+        from theme import apply_appearance
+        lst = app.entry_list
+        rows = lambda: [s.row for s in lst.slots if s.row is not None]
+        check("the list has all 61 entries", len(lst.items) == 61)
+        check("only the rows on screen are built",
+              0 < len(rows()) < 40 and len(rows()) <= len(lst.rows_on_screen())
+              + entry_list.SPARE_ROWS)
+        middle = len(lst.items) * lst._slot_height() // 2
+
+        def all_vaults():
+            app._on_vault_pick(ALL_VAULTS)
+            check("All vaults shows each row's vault name",
+                  all(r.where_label.winfo_manager() for _, _, r in
+                      lst.rows_on_screen()))
+
+        def one_vault():
+            app._on_vault_pick("Work")
+            check("one vault shows no vault name",
+                  not any(r.where_label.winfo_manager() for _, _, r in
+                          lst.rows_on_screen()))
+
+        def pick_third():
+            lst.scroll_to(0)
+            app._select(lst.items[2]["id"])
+            check("the picked row is painted selected",
+                  [e for _, e, r in lst.rows_on_screen() if r.selected]
+                  == [lst.items[2]["id"]])
+
+        def to_middle():
+            lst.scroll_to(middle)
+            check("scrolled to the middle", lst.offset > 0
+                  and lst.rows_on_screen()[0][0] > 0)
+
+        def to_end():
+            lst.view.focus_set()
+            lst.move_selection("end")
+            check("End picks the last entry and shows it",
+                  lst.rows_on_screen()[-1][1] == lst.items[-1]["id"]
+                  == app._selected_id)
+
+        shots = []
+        for mode in ("dark", "light"):
+            shots += [
+                (lambda m=mode: ctk.set_appearance_mode(m), None),
+                (all_vaults, f"list-all-vaults-{mode}.png"),
+                (pick_third, f"list-selected-{mode}.png"),
+                (to_middle, f"list-scrolled-middle-{mode}.png"),
+                (one_vault, f"list-one-vault-{mode}.png"),
+                (to_end, f"list-end-key-{mode}.png"),
+            ]
+        shots.append((lambda: (apply_appearance(appconfig.appearance()),
+                               app._on_vault_pick(ALL_VAULTS)), None))
+
+        def run(i=0):
+            if i == len(shots):
+                app.settings_dialog()
+                root.after(1500, step_settings)
+                return
+            act, name = shots[i]
+            act()
+            if name:
+                root.after(400, guarded(lambda: (
+                    check(name, screenshot(root, os.path.join(out_dir, name))),
+                    run(i + 1))))
+            else:
+                root.after(400, guarded(lambda: run(i + 1)))
+        run()
 
     def close_dialogs():
         for w in root.winfo_children():
@@ -158,10 +245,11 @@ def main(out_dir):
         return run
 
     step_main = guarded(step_main)
+    step_list = guarded(step_list)
     step_settings = guarded(step_settings)
     step_entry = guarded(step_entry)
     root.after(2000, guarded(step_login))
-    root.after(60000, root.destroy)              # never hang CI
+    root.after(90000, root.destroy)              # never hang CI
     root.mainloop()
     check("reached the main window", app.current_user == USER)
     return 1 if failures else 0
