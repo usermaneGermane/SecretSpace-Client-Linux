@@ -12,8 +12,9 @@ jobs:
   pytest:
     # The python3 of Ubuntu 22.04 (3.10) and 24.04 (3.12), and the newest.
     runs-on: ubuntu-latest
-    # A stuck apt mirror once held a job for over ten minutes.
-    timeout-minutes: 15
+    # A stuck apt mirror once held a job for over ten minutes; the suite
+    # itself takes about 12 minutes on 3.10 (5.1.4).
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -62,7 +63,9 @@ jobs:
     # Build the .deb, install it with apt as a user would, run it with the
     # system's own Python libraries, then remove it.
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Build, install and the whole suite on the system's Python: over 15
+    # minutes on Ubuntu 22.04 since 5.1.4.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
