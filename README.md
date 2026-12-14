@@ -121,6 +121,66 @@ On Linux:
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
 
+## New in 5.2.0: browser autofill
+
+The SecretSpace extension for **Chrome, Edge, Brave and Firefox** fills your
+logins from this app. There is no account in the browser and no server in
+between: the extension talks only to the SecretSpace app running on this PC
+(the browser's *native messaging*), and passwords never leave the PC.
+(This first part fills. Saving and updating a login from the browser come
+before 5.2.0 is released.)
+
+**Connect it, once per browser:**
+
+1. In the app: *Settings → Browser autofill → Configure…*, turn on *Let
+   browsers fill* (asks your master password) and press *Connect browsers*.
+   The package already tells Firefox, Google Chrome, Chromium and Microsoft Edge where SecretSpace's helper is (system-wide host files, removed with the package); *Connect browsers* writes them for this user too, also for Brave, and for a copy run from source. Restart a browser that was open.
+2. Add the extension. Until it is in the browsers' stores, load it by hand
+   from the SecretSpace-Browser project (its `python build.py` makes
+   `dist/`): Chrome, Edge, Brave:
+   chrome://extensions (Edge: edge://extensions, Brave: brave://extensions) → *Developer mode* → *Load unpacked* → `dist/chromium`.
+   Firefox: about:debugging → *This Firefox* → *Load Temporary Add-on* →
+   `dist/firefox/manifest.json` (gone when Firefox closes), then allow it on
+   all websites in the add-on's permissions.
+3. Pair: press the SecretSpace button in the browser's toolbar, then *Pair*.
+   The app shows "*Chrome wants to fill from SecretSpace*" with a four-digit
+   code; press *Allow* only if the extension shows the same code. Each
+   browser profile pairs once; *Settings → Browser autofill* lists the
+   paired browsers, with *Remove*.
+
+**How it fills, and what it never does:**
+
+- **Only when you click**, never when a page loads: the SecretSpace icon in
+  a login field, then an entry of its list; or the toolbar button (or
+  Alt+Shift+L) and an entry there. A field you cannot see is never filled.
+- **The site comes from the browser** (the address of the tab, or of the
+  frame the form is in), not from anything the page says. An entry is
+  offered when its web address is the page's host, or one is a subdomain of
+  the other (`www.` ignored): the Android app's rules. An `http://` page
+  only gets an entry whose address is `http://`. A login form in a frame of
+  another site is matched by that frame's own address.
+- **Two steps:** the list has names and usernames only; the password of one
+  entry goes to the page when you pick it, and only for that site. Archived
+  entries are never offered.
+- **2FA codes:** in a 2FA field the icon offers the code; the app asks
+  your master password every time.
+- **Locked?** The app comes to the front and asks you to unlock it
+  (your master password); the fill goes on then.
+- **Noted:** every fill is a line in an encrypted log on this device (site,
+  entry, browser, time; never a value), in *Settings → Browser autofill*.
+- **Paired, then sealed:** each browser profile has its own key pair; every
+  message after the pairing is encrypted between the extension and the app
+  (X25519, AES-GCM) with a counter and a time against replay. The helper the
+  browser starts (`secretspace-cli`) only hands messages on and reads none.
+- **The limit:** like any password manager, this is no wall against malware
+  that already runs as you: it can read what the app or the browser shows.
+- **Firefox from Snap** (Ubuntu's default Firefox) cannot start helpers the
+  usual way: it reaches them only through the desktop portal, and that is
+  known trouble. Not tested yet. Firefox from Mozilla's own .deb or tarball,
+  and Chrome, Chromium, Edge and Brave from their .deb packages, read the
+  usual folders (`~/.mozilla/native-messaging-hosts`,
+  `~/.config/<browser>/NativeMessagingHosts`).
+
 ## New in 5.1.4: the list is there at once, and a faster sync
 
 The list of entries no longer fills in chunk after chunk. It builds only the
