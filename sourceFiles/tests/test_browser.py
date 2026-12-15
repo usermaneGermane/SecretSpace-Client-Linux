@@ -107,6 +107,24 @@ def test_a_broken_stream_ends_the_helper():
                              io.BytesIO()) == 1
 
 
+def test_a_pipe_that_never_answers_is_refused_in_time(tmp_path):
+    """A pipe that takes the connection but never answers the handshake (a
+    door between its last accept() and its close()) is a refusal after the
+    wait, not a hang."""
+    from multiprocessing.connection import Listener
+    listener = Listener(family="AF_PIPE" if os.name == "nt" else "AF_UNIX")
+    try:
+        session = tmp_path / "session.json"
+        session.write_text(json.dumps({"address": listener.address,
+                                       "key": "00" * 32}), encoding="utf-8")
+        started = time.monotonic()
+        with pytest.raises(local_door.Refused, match="did not answer"):
+            local_door.ask(str(session), {"type": "hello"}, 1, "closed")
+        assert time.monotonic() - started < 5
+    finally:
+        listener.close()
+
+
 # ---------------------------------------------------------------------------
 # The sealing
 # ---------------------------------------------------------------------------
