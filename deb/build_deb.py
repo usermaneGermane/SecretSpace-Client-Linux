@@ -24,12 +24,20 @@ What the package holds:
                                      ~/.local/share/secretspace, not here
     /usr/share/applications/secretspace.desktop
     /usr/share/icons/hicolor/<n>x<n>/apps/secretspace.png   16 to 512 px
+    browser autofill's host manifests (secretspace-cli is the helper):
+    /usr/lib/mozilla/native-messaging-hosts/   Firefox
+    /etc/opt/chrome/native-messaging-hosts/    Google Chrome
+    /etc/chromium/native-messaging-hosts/      Chromium
+    /etc/opt/edge/native-messaging-hosts/      Microsoft Edge
+    (Brave, and a Firefox from Snap or Flatpak: Settings, Browser autofill,
+    Connect browsers, per user)
 
 cryptography, Pillow and Tk come from Ubuntu (DEPENDS), so the package is
 Architecture: all and keeps working when the system's python3 is upgraded.
 """
 
 import argparse
+import json
 import math
 import os
 import re
@@ -112,6 +120,33 @@ if command -v py3clean >/dev/null 2>&1; then
 fi
 find {APP_DIR} -depth -type d -name __pycache__ -exec rm -rf {{}} + 2>/dev/null || true
 """
+
+#: Browser autofill (browser_access.py): the native messaging host, where
+#: each browser looks for system-wide ones. The same manifests as the app's
+#: browser_register writes per user (a test keeps them equal); written out
+#: here because the build machine need not have the app's libraries.
+HOST_NAME = "io.github.usermanegermane.secretspace"
+CHROMIUM_IDS = ("jkeciohlhokpbbenpjfkdliecelbapfm",)
+GECKO_ID = "secretspace@usermanegermane.github.io"
+BROWSER_MANIFESTS = (
+    (f"/usr/lib/mozilla/native-messaging-hosts/{HOST_NAME}.json", "firefox"),
+    (f"/etc/opt/chrome/native-messaging-hosts/{HOST_NAME}.json", "chromium"),
+    (f"/etc/chromium/native-messaging-hosts/{HOST_NAME}.json", "chromium"),
+    (f"/etc/opt/edge/native-messaging-hosts/{HOST_NAME}.json", "chromium"),
+)
+
+
+def browser_manifest(kind: str) -> str:
+    out = {"name": HOST_NAME,
+           "description": "SecretSpace browser autofill: talks to the "
+                          "SecretSpace app on this PC",
+           "path": "/usr/bin/secretspace-cli", "type": "stdio"}
+    if kind == "firefox":
+        out["allowed_extensions"] = [GECKO_ID]
+    else:
+        out["allowed_origins"] = [f"chrome-extension://{i}/" for i in CHROMIUM_IDS]
+    return json.dumps(out, indent=2) + "\n"
+
 
 MARKER_TEXT = """\
 Installed by the secretspace package. Because this file exists, SecretSpace keeps
@@ -258,6 +293,8 @@ def stage(tree, version, wheels, source_dir=SOURCE_DIR, pins=()):
         shutil.copyfile(os.path.join(HERE, "icons", f"secretspace-{size}.png"), icon)
     write(os.path.join(tree, "usr", "share", "doc", PACKAGE, "copyright"),
           copyright_text(pins))
+    for path, kind in BROWSER_MANIFESTS:
+        write(os.path.join(tree, path.lstrip("/")), browser_manifest(kind))
 
     # Everything readable by all, writable by root only; dpkg-deb records
     # these modes and --root-owner-group makes root the owner.

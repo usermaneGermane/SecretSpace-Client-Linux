@@ -110,6 +110,9 @@ jobs:
           test -x /usr/bin/secretspace
           desktop-file-validate /usr/share/applications/secretspace.desktop
           ls /usr/lib/secretspace/sourceFiles/__pycache__   # compiled by postinst
+          # Browser autofill: where Firefox and Chrome look for the helper.
+          grep -q '"path": "/usr/bin/secretspace-cli"' /usr/lib/mozilla/native-messaging-hosts/io.github.usermanegermane.secretspace.json
+          grep -q jkeciohlhokpbbenpjfkdliecelbapfm /etc/opt/chrome/native-messaging-hosts/io.github.usermanegermane.secretspace.json
       - name: The tests, on the system's Python, Tk, cryptography and Pillow
         run: PYTHONPATH=/usr/lib/secretspace/lib xvfb-run -a /usr/bin/python3 -m pytest -q
       - name: Post-quantum from the bundled fallback (Ubuntu's cryptography has none)
@@ -155,6 +158,9 @@ jobs:
           secretspace-cli status | grep ": locked"
           echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | secretspace-cli mcp | grep run_with_secrets
           echo '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_entries"}}' | secretspace-cli mcp | grep '"isError": true'
+          # Started by a browser it is browser autofill's helper: no app
+          # open, a clear answer in native messaging's framing.
+          printf '\021\000\000\000{"type": "hello"}' | timeout 20 secretspace-cli chrome-extension://jkeciohlhokpbbenpjfkdliecelbapfm/ | tail -c +5 | grep '"error": "closed"'
       - name: Start it the way the menu does
         run: |
           set +e
@@ -167,6 +173,8 @@ jobs:
           if [ -e /usr/lib/secretspace ]; then find /usr/lib/secretspace; exit 1; fi
           test ! -e /usr/bin/secretspace
           test ! -e /usr/bin/secretspace-cli
+          test ! -e /usr/lib/mozilla/native-messaging-hosts/io.github.usermanegermane.secretspace.json
+          test ! -e /etc/opt/chrome/native-messaging-hosts/io.github.usermanegermane.secretspace.json
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v4

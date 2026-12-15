@@ -186,6 +186,16 @@ def test_copyright_lists_bundled_libraries(tree):
     assert "fakelib 1.0" in read(tree, "usr", "share", "doc", "secretspace", "copyright")
 
 
+def test_browser_autofill_host_manifests(tree):
+    import json
+    for path, kind in build_deb.BROWSER_MANIFESTS:
+        found = json.loads(read(tree, *path.lstrip("/").split("/")))
+        assert found["name"] == build_deb.HOST_NAME == os.path.basename(path)[:-5]
+        assert found["path"] == "/usr/bin/secretspace-cli"
+        assert ("allowed_extensions" in found) == (kind == "firefox")
+        assert ("allowed_origins" in found) == (kind == "chromium")
+
+
 def test_generated_files_use_lf(tree):
     for parts in (("usr", "bin", "secretspace"), ("DEBIAN", "control"), ("DEBIAN", "prerm")):
         with open(os.path.join(tree, *parts), "rb") as f:
