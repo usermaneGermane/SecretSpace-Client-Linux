@@ -656,7 +656,9 @@ def test_the_two_manifests():
     assert "allowed_origins" not in firefox
 
 
-def test_linux_registration_files(tmp_path):
+def test_linux_registration_files(tmp_path, monkeypatch):
+    # The test HOME's .config, not the runner's XDG_CONFIG_HOME (CI sets it).
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
     home = tmp_path / "home"
     (home / ".config" / "google-chrome").mkdir(parents=True)
     (home / ".mozilla").mkdir()
