@@ -19,7 +19,7 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 5 for Linux** (5.2.1): SecretSpace 4
+**This README describes SecretSpace 5 for Linux** (5.3.0): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
 release as SecretSpace for Windows 5.0.0 (less Windows Hello); in 5.1
 [server admin moved to the server's web page](#new-in-51-server-admin-moved-to-the-servers-web-page),
@@ -27,7 +27,7 @@ as in SecretSpace for Windows 5.1.0; in 5.2
 [browser autofill](#new-in-520-browser-autofill) (Chrome, Edge, Brave, Firefox);
 from 5.2.1 the [Address field](#new-in-521-the-address-field-takes-ssh-sftp-and-rdp)
 also takes `ssh://`, `sftp://` and `rdp://` (copy only: never opened, never
-autofilled). From 5.0
+autofilled); 5.3.0 has [a new look](#new-in-530-the-new-look). From 5.0
 every SecretSpace app and server has the same version number. Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
@@ -44,9 +44,9 @@ and 2.2.0 has been used on an Ubuntu desktop with a real account.
 | Light | Dark |
 |---|---|
 | ![The main window, light](docs/screenshots/main-light.png) | ![The main window, dark](docs/screenshots/main-dark.png) |
-| ![The members of a shared vault](docs/screenshots/members-light.png) | ![The login screen](docs/screenshots/login-dark.png) |
+| ![The members of a shared vault](docs/screenshots/members-light.png) | ![The unlock screen](docs/screenshots/login-dark.png) |
 
-*Pictures of SecretSpace for Linux 2.3 with made-up test data.*
+*Pictures of SecretSpace for Linux 5.3.0 (the members of a shared vault: 2.3) with made-up test data.*
 
 | Repository | What it holds |
 |---|---|
@@ -75,12 +75,12 @@ describes each part in full:
 - **Several vaults** in one account (*Vaults* above the list), each with its
   own key.
 - **Sync** through your own SecretSpace Server **2.1.0** or newer
-  (*Settings → Sync → Set up…*; on another device *Sign in from a server*).
-- **Changing the server's address or certificate:** *Settings → Sync →
+  (*Settings → Sync and server → Set up…*; on another device *Sign in from a server*).
+- **Changing the server's address or certificate:** *Settings → Sync and server →
   Edit…* has them filled in; change one or both, *Save & sync*. No need to
   disconnect and no token (the token only creates an account on a server).
 - **HTTPS** once the server has it (its `tls` command): copy the server's
-  `server.crt` here, then in *Settings → Sync → Edit…* change `http://` to
+  `server.crt` here, then in *Settings → Sync and server → Edit…* change `http://` to
   `https://` — same address and port — and choose that file as the
   certificate file. It is the same server, so every vault keeps its sync
   state; the app trusts that certificate only.
@@ -113,7 +113,7 @@ On Linux:
   save the new Emergency Kit the recovery shows you.
 - The account folders are `700` and their files `600`, like the vault
   folder; a saved Emergency Kit is `600` too.
-- *Settings → Backup → Open folder* opens the folder with `xdg-open`.
+- *Settings → Backup and export → Backup → Open folder* opens the folder with `xdg-open`.
 
 | File | What it is |
 | --- | --- |
@@ -124,6 +124,47 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 5.3.0: the new look
+
+The screens were redrawn to the owner's chosen mock-ups, as in SecretSpace
+for Windows 5.3.0. Only the look changed: the vaults, their format, sync
+and the cryptography are as in 5.2.1, and every 5.x app works with them.
+
+- **The list of entries** is a dense list with a thin line between the
+  rows instead of a column of cards, so about twice as many fit. A row has
+  no coloured letter tile any more: the name in bold, the username under
+  it, and at the right when it changed and the vault it is in (a small dot
+  in the vault's colour and its name). The side bar shows the vaults the
+  same way, the account with *Synced 07:31* (press it to sync) and *Lock*,
+  and Archive, Password generator, Import and Settings as quiet words.
+- **The open entry** has a compact header: the name, one line with the
+  vault and when it changed, and *Edit*, *Archive* and **Copy password**
+  (the one green button). The fields are one panel of rows (Username,
+  Password, Address, 2FA code with the seconds it has left), then the
+  strength, then Notes and History. In a narrow window the buttons go under
+  the name, which wraps instead of being cut off.
+- **The edit window** has the vault picker beside the Name (no longer
+  between Cancel and Save), bold labels, and Cancel and *Save changes*
+  together at the right. **The 2FA secret is now hidden like the
+  password**, with *Show* beside it (it used to show in clear text while
+  you edit). Showing a saved secret asks for your master password every
+  time, as showing the 2FA code does; a
+  secret you are typing, in a new entry or after emptying the field,
+  shows without asking.
+- **The unlock screen** is plain: *Unlock SecretSpace*, your accounts as
+  cards (*Synced …* or *This PC only*), the master password, *Unlock*.
+  Creating an account and signing in from a server are behind the
+  **Add account** card.
+- **Settings is a page** in the main window, with *← Back to entries* and
+  its sections down the left: Security, Sync and server, AI agents (MCP),
+  Browser autofill, Look, Backup and export, About. Every setting is still
+  there, as a row (what it is in bold, a line of help, the control at the
+  right); the windows a setting opens (such as browser autofill's
+  *Configure…*) are unchanged.
+- Names are bold, values semi-bold, everything else regular: the app now
+  brings Manrope SemiBold too (the same font, licence and version as the
+  other two).
 
 ## New in 5.2.1: the Address field takes ssh://, sftp:// and rdp://
 
@@ -304,7 +345,7 @@ passwords (`secretspace-setup admin password NAME` on the server); the
 server's command-line administration stays as it was. It is the same
 change as in SecretSpace for Windows 5.1.0.
 
-*Settings → Sync → Server admin → **Open server admin page*** opens
+*Settings → Sync and server → Server admin → **Open server admin page*** opens
 `https://<your server>/admin` in your default browser: the host of the
 account's sync address, always https, port 443 (from 5.1.2: the port
 the server gives, see below). Like an entry's web
@@ -346,7 +387,7 @@ as SecretSpace for Windows 5.0, and it jumps straight from 2.15 to 5.0: from
 now on every SecretSpace app and server has the same version number.
 
 - **Always on.** The 2.13 - 2.15 *Post-quantum protection* switch is gone:
-  *Settings → Post-quantum* is a status line. Your post-quantum keys are
+  *Settings → Security → Post-quantum protection* is a status line. Your post-quantum keys are
   published at the first sync with the server (or when the account is made
   on it), if they are not there yet. An account file that had the switch
   off still opens as it is.
@@ -579,7 +620,7 @@ imported has a `"` in it, check it against the site.
 
 - An entry in a vault other people are in says **shared** in the list and in
   its details.
-- **Sync when I unlock** (*Settings → Sync*, off until you turn it on, on this
+- **Sync when I unlock** (*Settings → Sync and server*, off until you turn it on, on this
   device only). If the server cannot be reached it says so and you go on
   working; a question about a conflict waits until you press Sync.
 
@@ -665,7 +706,7 @@ secretspace-cli lock
 
 ## New in 2.6: versions are checked
 
-- **The app and the server tell each other their versions.** Settings → Sync
+- **The app and the server tell each other their versions.** Settings → Sync and server
   shows the server's after a sync. A server can ask for a minimum app version
   and then says so plainly instead of failing half-way.
 - **Long messages wrap** instead of being cut off at the edge of the window.
@@ -745,7 +786,7 @@ window did not carry the class name (`secretspace`) the entry names.
 
 ## New in 1.1: the look
 
-- **Light and dark.** The app follows the desktop; *Settings → Appearance*
+- **Light and dark.** The app follows the desktop; *Settings → Look*
   chooses one.
 - **A typeface of its own**, Manrope, and line icons the app draws itself.
 - **The main window has three columns:** your vaults down the left (with
@@ -826,7 +867,7 @@ deleted**, so the way back stays open.
    the vault that is shown.
 5. **Sync.** The old sync settings are not carried over. Update your server
    to **2.1.0** (it keeps serving 0.x and 2.x apps exactly as before), then
-   use *Settings → Sync → Set up…*.
+   use *Settings → Sync and server → Set up…*.
 
 **Going back.** Install the
 [0.11.0](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases/tag/v0.11.0)
@@ -904,7 +945,7 @@ vaults alone.
 
 ### Updates
 
-SecretSpace does not update itself. *Settings → Updates → Check now* asks
+SecretSpace does not update itself. *Settings → About → Check now* asks
 github.com for the newest release of this app and tells you whether there
 is one; if there is, it offers to open its download page. Installed with
 apt, `sudo apt upgrade` installs it (the repository picks up a new release
@@ -985,7 +1026,7 @@ with the Secret Key from your Emergency Kit.
 - **Light and dark** *(1.1)* follow the desktop where it reports one
   (GNOME's colour scheme, or a theme whose name ends in `-dark`), asked
   **once, at start**: change the desktop while SecretSpace runs and it
-  follows at the next start. *Settings → Appearance* chooses one either
+  follows at the next start. *Settings → Look* chooses one either
   way.
 - **A package instead of an installer.** The `.deb` does what the Windows
   installer does: a menu entry, data in your home folder, removal that keeps
@@ -1063,7 +1104,7 @@ Nobody can open your account for you, and there is no backdoor. What opens
 it without the master password is the **12-word recovery phrase** you wrote
 down when you made the account: *Forgot your master password?* on the login
 screen. Lose the master password **and** the phrase, and the passwords are
-gone. **Make backups:** *Settings → Backup → Open folder* shows the
+gone. **Make backups:** *Settings → Backup and export → Backup → Open folder* shows the
 account's folder; copy it to another drive.
 
 ## Project layout

@@ -188,6 +188,10 @@ def _sync_failed(app, error, attempt):
 def _finish(app, message, kind="info"):
     app._syncing = False
     app.toast(message, kind)
+    # The side bar's "Synced 07:31" (gui.sync_finished), where there is one.
+    finished = getattr(app, "sync_finished", None)
+    if finished is not None:
+        finished(kind)
 
 
 def _in_background(app, work, done, on_error):
@@ -683,7 +687,7 @@ def sync_settings_dialog(app):
     token_entry.insert(0, settings.get("token", ""))
 
     ca_entry = field(wrap, "Certificate file (only for https, optional)",
-                     placeholder="/home/you/secretspace/server.crt")
+                     placeholder="C:\\SecretSpace\\server.crt")
     ca_entry.insert(0, settings.get("ca_file", ""))
 
     note(wrap, "Plain http is reasonable over a VPN you trust. For https with "
