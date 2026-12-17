@@ -19,7 +19,7 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 5 for Linux** (5.3.0): SecretSpace 4
+**This README describes SecretSpace 5 for Linux** (5.3.1): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
 release as SecretSpace for Windows 5.0.0 (less Windows Hello); in 5.1
 [server admin moved to the server's web page](#new-in-51-server-admin-moved-to-the-servers-web-page),
@@ -27,7 +27,8 @@ as in SecretSpace for Windows 5.1.0; in 5.2
 [browser autofill](#new-in-520-browser-autofill) (Chrome, Edge, Brave, Firefox);
 from 5.2.1 the [Address field](#new-in-521-the-address-field-takes-ssh-sftp-and-rdp)
 also takes `ssh://`, `sftp://` and `rdp://` (copy only: never opened, never
-autofilled); 5.3.0 has [a new look](#new-in-530-the-new-look). From 5.0
+autofilled); 5.3.0 has [a new look](#new-in-530-the-new-look), and 5.3.1
+[a clearer window for AI agents' requests](#new-in-531-a-clearer-ai-approval-window). From 5.0
 every SecretSpace app and server has the same version number. Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
@@ -124,6 +125,31 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 5.3.1: a clearer AI approval window
+
+The window that asks you about an [AI agent's](#new-in-29-ai-agents-mcp)
+command was redrawn to the owner's chosen mock-up ("minimal, details
+folded"). The same window as in SecretSpace for Windows 5.3.1. What it
+asks and what *Allow once* does are unchanged.
+
+- **What is used, first:** the entry's letter tile and name, and under it
+  the field (password, username, address, notes or 2FA code), the
+  username and the vault. A request for several fields of one entry names
+  them (*password and 2FA code*); a request for several entries names up
+  to three of them with their fields, and counts the rest (*and 2 more*).
+- **The command on one line**, quoted with `shlex.join`, as a shell reads it,
+  in a monospace box; a long one wraps and scrolls in the box, it is never
+  cut off. Characters that could hide something are shown as `\uXXXX`.
+- **An amber warning:** refuse unless you asked for this; the command gets
+  the secret and can do anything with it, and the agent sees only the
+  output.
+- **Show details** (folded at first): the agent's reason, in its own words
+  and not checked, the folder it runs in, the command one part per line,
+  and every variable with the field, entry and vault it gets.
+- As before: **Refuse** at the left, *Allow once* at the right, which can
+  be pressed only after a moment; *Refused in 60 s* counts down, and
+  closing the window, Esc or no answer is a no. Nothing is remembered.
 
 ## New in 5.3.0: the new look
 
@@ -637,9 +663,10 @@ vaults, and copy the configuration into the MCP settings of your AI tool.
   exist for an agent. A vault of its own for agents is the safest.
 - **The unlocked app is the gatekeeper.** Locked or closed, agents get
   nothing. The MCP server holds no key and opens no vault.
-- **Every use is asked.** A window shows the exact command, its folder and
-  the credentials it would get. *Allow once* is the only yes; no answer in a
-  minute is a no.
+- **Every use is asked.** A window shows the entry and the field it would
+  get and the exact command (since 5.3.1 on one line, with the agent's
+  reason, its folder, each part and every variable under *Show details*).
+  *Allow once* is the only yes; no answer in a minute is a no.
 - **The secret goes to the command, not to the model:** as environment
   variables. The output goes back with the values replaced by `[hidden]`.
 - Agents can list names, usernames and addresses of chosen vaults
