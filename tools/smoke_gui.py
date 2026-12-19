@@ -58,6 +58,8 @@ import appconfig                                               # noqa: E402
 import clipboard                                               # noqa: E402
 import vault                                                   # noqa: E402
 from gui import PasswordManagerGUI, make_root                  # noqa: E402
+from gui import header_layout, HEADER_MIN_TITLE               # noqa: E402
+from theme import SP                                           # noqa: E402
 
 # config.json would otherwise land in the checkout.
 appconfig.config_file = lambda: os.path.join(TMP, "config.json")
@@ -275,9 +277,21 @@ def main(out_dir):
         root.update()
 
         def after():
-            info = app._header_actions.grid_info()
-            check("narrow: the header's buttons went under the name",
-                  info.get("row") == 2)
+            # SEC-38: with Copy password gone from the header its buttons
+            # are narrower and may still fit beside a short name; they must
+            # be where header_layout puts them for the header's width.
+            actions, title = app._header_actions, app._header_title
+            scale = title._get_widget_scaling()
+            where, _ = header_layout(
+                actions.master.winfo_width(),
+                title.cget("font").measure(title.cget("text")) * scale,
+                actions.winfo_reqwidth(), round(SP.l * scale),
+                round(HEADER_MIN_TITLE * scale))
+            row = actions.grid_info().get("row")
+            check("narrow: the header's buttons are where the layout puts "
+                  "them, the name not cut",
+                  row == (0 if where == "beside" else 2)
+                  and "\u2026" not in title.cget("text"))
             root.geometry(f"{WIDE[0]}x{WIDE[1]}+0+0")
             root.update()
             app.settings_dialog()
