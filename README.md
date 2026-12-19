@@ -19,7 +19,7 @@ new file format and converts an account from 1.x; the cryptography itself
 is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
-**This README describes SecretSpace 5 for Linux** (5.3.1): SecretSpace 4
+**This README describes SecretSpace 5 for Linux** (5.3.2): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
 release as SecretSpace for Windows 5.0.0 (less Windows Hello); in 5.1
 [server admin moved to the server's web page](#new-in-51-server-admin-moved-to-the-servers-web-page),
@@ -27,8 +27,9 @@ as in SecretSpace for Windows 5.1.0; in 5.2
 [browser autofill](#new-in-520-browser-autofill) (Chrome, Edge, Brave, Firefox);
 from 5.2.1 the [Address field](#new-in-521-the-address-field-takes-ssh-sftp-and-rdp)
 also takes `ssh://`, `sftp://` and `rdp://` (copy only: never opened, never
-autofilled); 5.3.0 has [a new look](#new-in-530-the-new-look), and 5.3.1
-[a clearer window for AI agents' requests](#new-in-531-a-clearer-ai-approval-window). From 5.0
+autofilled); 5.3.0 has [a new look](#new-in-530-the-new-look), 5.3.1
+[a clearer window for AI agents' requests](#new-in-531-a-clearer-ai-approval-window),
+and 5.3.2 [a small window for Check now](#new-in-532-check-now-opens-a-small-window). From 5.0
 every SecretSpace app and server has the same version number. Coming from 1.x? Read
 [Upgrading from 1.x](#upgrading-from-1x) first: your account is converted
 the first time you unlock it. Coming from 0.x? Read
@@ -126,6 +127,26 @@ On Linux:
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
 
+## New in 5.3.2: Check now opens a small window
+
+Small changes to the look; the vaults, sync and the cryptography are as in
+5.3.1. The same changes as in SecretSpace for Windows 5.3.2.
+
+- **Check now** (*Settings → About*) opens a small window instead of only
+  a passing message: *Checking for a new version…* while it asks
+  github.com (Close works meanwhile), then *You have the newest version*
+  with the version, or *Could not reach github.com* with the reason and
+  **Try again**. Esc closes it. A newer version opens the box below. The
+  quiet check at start is unchanged.
+- **The new-version box** says *SecretSpace 5.x.y is available. You have
+  5.x.y. Installing it keeps your accounts and vaults.*, with *Later* at
+  the left and **Open the download page** at the right. Nothing is
+  downloaded or installed by the app.
+- **Copy password moved into the Password row.** An open entry's header
+  has only *Edit* and *Archive*; the Password row has *Copy* and *Show*,
+  like the Username and Address rows' *Copy*. A copied password is still
+  cleared from the clipboard after 30 seconds.
+
 ## New in 5.3.1: a clearer AI approval window
 
 The window that asks you about an [AI agent's](#new-in-29-ai-agents-mcp)
@@ -165,10 +186,11 @@ and the cryptography are as in 5.2.1, and every 5.x app works with them.
   same way, the account with *Synced 07:31* (press it to sync) and *Lock*,
   and Archive, Password generator, Import and Settings as quiet words.
 - **The open entry** has a compact header: the name, one line with the
-  vault and when it changed, and *Edit*, *Archive* and **Copy password**
-  (the one green button). The fields are one panel of rows (Username,
-  Password, Address, 2FA code with the seconds it has left), then the
-  strength, then Notes and History. In a narrow window the buttons go under
+  vault and when it changed, and *Edit* and *Archive*. The fields are one
+  panel of rows (Username, Password, Address, 2FA code with the seconds it
+  has left), then the strength, then Notes and History. The Password row
+  has *Copy* and *Show*, like the Username and Address rows' *Copy* (a
+  copied password is still cleared from the clipboard after 30 seconds). In a narrow window the buttons go under
   the name, which wraps instead of being cut off.
 - **The edit window** has the vault picker beside the Name (no longer
   between Cancel and Save), bold labels, and Cancel and *Save changes*
@@ -973,7 +995,8 @@ vaults alone.
 ### Updates
 
 SecretSpace does not update itself. *Settings → About → Check now* asks
-github.com for the newest release of this app and tells you whether there
+github.com for the newest release of this app and tells you, in a small
+window (with *Try again* if github.com could not be reached), whether there
 is one; if there is, it offers to open its download page. Installed with
 apt, `sudo apt upgrade` installs it (the repository picks up a new release
 within a day); installed from a `.deb` file, you install the new one with
