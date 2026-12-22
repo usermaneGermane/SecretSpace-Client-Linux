@@ -126,7 +126,8 @@ find {APP_DIR} -depth -type d -name __pycache__ -exec rm -rf {{}} + 2>/dev/null 
 #: browser_register writes per user (a test keeps them equal); written out
 #: here because the build machine need not have the app's libraries.
 HOST_NAME = "io.github.usermanegermane.secretspace"
-CHROMIUM_IDS = ("jkeciohlhokpbbenpjfkdliecelbapfm",)
+CHROMIUM_IDS = ("jkeciohlhokpbbenpjfkdliecelbapfm",
+                "nmgbfjeaalhmapaagdhcfhjodihjmohh")
 GECKO_ID = "secretspace@usermanegermane.github.io"
 BROWSER_MANIFESTS = (
     (f"/usr/lib/mozilla/native-messaging-hosts/{HOST_NAME}.json", "firefox"),
