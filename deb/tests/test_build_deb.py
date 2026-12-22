@@ -194,6 +194,10 @@ def test_browser_autofill_host_manifests(tree):
         assert found["path"] == "/usr/bin/secretspace-cli"
         assert ("allowed_extensions" in found) == (kind == "firefox")
         assert ("allowed_origins" in found) == (kind == "chromium")
+        if kind == "chromium":
+            assert found["allowed_origins"] == [
+                "chrome-extension://jkeciohlhokpbbenpjfkdliecelbapfm/",
+                "chrome-extension://nmgbfjeaalhmapaagdhcfhjodihjmohh/"]
 
 
 def test_generated_files_use_lf(tree):

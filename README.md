@@ -127,6 +127,13 @@ On Linux:
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
 
+## New in 5.3.3: the extension from the Chrome Web Store
+
+Browser autofill also accepts the SecretSpace extension installed from
+the Chrome Web Store (ID `nmgbfjeaalhmapaagdhcfhjodihjmohh`), as well as
+the one loaded with *Load unpacked* (ID `jkeciohlhokpbbenpjfkdliecelbapfm`).
+Nothing else changed. The same change as in SecretSpace for Windows 5.3.3.
+
 ## New in 5.3.2: Check now opens a small window
 
 Small changes to the look; the vaults, sync and the cryptography are as in
