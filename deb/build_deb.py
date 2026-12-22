@@ -127,7 +127,8 @@ find {APP_DIR} -depth -type d -name __pycache__ -exec rm -rf {{}} + 2>/dev/null 
 #: here because the build machine need not have the app's libraries.
 HOST_NAME = "io.github.usermanegermane.secretspace"
 CHROMIUM_IDS = ("jkeciohlhokpbbenpjfkdliecelbapfm",
-                "nmgbfjeaalhmapaagdhcfhjodihjmohh")
+                "nmgbfjeaalhmapaagdhcfhjodihjmohh",
+                "eccjkmopnhafabfccclmionmdfmaelec")
 GECKO_ID = "secretspace@usermanegermane.github.io"
 BROWSER_MANIFESTS = (
     (f"/usr/lib/mozilla/native-messaging-hosts/{HOST_NAME}.json", "firefox"),
