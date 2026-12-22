@@ -127,6 +127,12 @@ On Linux:
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
 
+## New in 5.3.4: the extension from Edge Add-ons
+
+Browser autofill also accepts the SecretSpace extension installed from
+Microsoft Edge Add-ons (ID `eccjkmopnhafabfccclmionmdfmaelec`).
+Nothing else changed. The same change as in SecretSpace for Windows 5.3.4.
+
 ## New in 5.3.3: the extension from the Chrome Web Store
 
 Browser autofill also accepts the SecretSpace extension installed from

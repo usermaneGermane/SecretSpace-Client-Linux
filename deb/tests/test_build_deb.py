@@ -197,7 +197,8 @@ def test_browser_autofill_host_manifests(tree):
         if kind == "chromium":
             assert found["allowed_origins"] == [
                 "chrome-extension://jkeciohlhokpbbenpjfkdliecelbapfm/",
-                "chrome-extension://nmgbfjeaalhmapaagdhcfhjodihjmohh/"]
+                "chrome-extension://nmgbfjeaalhmapaagdhcfhjodihjmohh/",
+                "chrome-extension://eccjkmopnhafabfccclmionmdfmaelec/"]
 
 
 def test_generated_files_use_lf(tree):
