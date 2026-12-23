@@ -1426,8 +1426,9 @@ server has the same version number, so Linux went from 2.15 straight to
 1. In the version's pull request, bump `sourceFiles/version.py` and add
    `release-notes/X.Y.Z.md` (the release's text; see
    [release-notes/README.md](release-notes/README.md)).
-2. Merge it, then push the tag of the merged commit on `main` (no need to
-   wait for its tests),
+2. Merge it. GitHub tags the merged commit `vX.Y.Z` and starts the release
+   (`.github/workflows/auto-tag.yml`). It never moves a tag, and never tags a
+   version older than the newest one. By hand it still works too:
    `git tag -a vX.Y.Z -m "SecretSpace X.Y.Z" <sha> && git push origin vX.Y.Z`.
 3. GitHub does the rest (`.github/workflows/release.yml`): it checks that the
    tag matches `version.py`, that the commit is on `main` and that every test
