@@ -81,7 +81,15 @@ class SecretKeyNeeded(Exception):
     This device does not hold the account's Secret Key -- a copied folder on
     a new PC, another Windows user. Ask for the Emergency Kit and call
     :func:`unlock` again with ``secret_key_text``.
+
+    ``reason`` is set when the login keyring only cannot be read *now* (a
+    sentence for the user): unlocking it and trying again is enough, and the
+    Emergency Kit is the other way in.
     """
+
+    def __init__(self, username: str, reason: str = ""):
+        super().__init__(username)
+        self.reason = reason
 
 
 # ---------------------------------------------------------------------------
@@ -165,6 +173,64 @@ def account_format(username: str) -> int:
 def _write_info(username: str, info: dict) -> None:
     _write_text(_path(username, ACCOUNT_FILE),
                 json.dumps(info, indent=2, sort_keys=True))
+
+
+# ---------------------------------------------------------------------------
+# The Secret Key as this device keeps it (secret_store)
+# ---------------------------------------------------------------------------
+#: account.json: "due" once the Secret Key of an account that was here before
+#: got locked to this computer, "shown" after the user was told (once).
+KEYRING_NOTICE = "keyring_notice"
+
+
+def _put_secret(info: dict, record: dict) -> None:
+    """``record`` as the Secret Key in ``info``. Remembers to tell the user
+    when the device key is new for this account: from then on the login
+    keyring matters, and so does the Emergency Kit."""
+    before = info.get("secret_key")
+    if isinstance(before, dict) \
+            and before.get("scheme") == secret_store.SCHEME_PASSWORD \
+            and record["scheme"] == secret_store.SCHEME_DEVICE:
+        info.setdefault(KEYRING_NOTICE, "due")
+    info["secret_key"] = record
+
+
+def _stored_secret(info: dict, username: str, password: str) -> bytes:
+    """The Secret Key this device keeps; SecretKeyNeeded when it cannot."""
+    try:
+        return secret_store.unprotect(info.get("secret_key"), username, password)
+    except secret_store.KeyringNotReady as e:
+        raise SecretKeyNeeded(username, str(e)) from None
+    except secret_store.Unavailable:
+        raise SecretKeyNeeded(username) from None
+
+
+def _upgrade_secret(username: str, info: dict, secret: bytes,
+                    password: str) -> dict:
+    """
+    After an unlock: a Secret Key kept under the master password alone gets
+    the device key too, if the login keyring is open (no question is asked
+    for this). Checked before it is written. Whatever goes wrong, the old
+    record stays and the account is open. Returns the account's info.
+    """
+    record = info.get("secret_key")
+    if not isinstance(record, dict) \
+            or record.get("scheme") != secret_store.SCHEME_PASSWORD:
+        return info
+    try:
+        made = secret_store.protect_with_device(secret, username, password,
+                                                prompt=False)
+        if made is None or \
+                secret_store.unprotect(made, username, password) != secret:
+            return info
+        if _read_info(username) != info:        # someone else wrote meanwhile
+            return info
+        fresh = dict(info)
+        _put_secret(fresh, made)
+        _write_info(username, fresh)
+        return fresh
+    except Exception:                           # noqa: BLE001 - see above
+        return info
 
 
 # ---------------------------------------------------------------------------
@@ -853,17 +919,31 @@ class Account:
             self.username, self.keyset, new_password, self._secret,
             account_crypto.ARGON2_PASSES, account_crypto.ARGON2_MEMORY_KIB,
             account_crypto.ARGON2_LANES)
+        info = dict(self.info)
+        # The stored Secret Key is sealed with the password too (alone, or
+        # with the device key); DPAPI does not care, but it is harmless.
+        # Before the server is told: the login keyring may ask for its
+        # password, and nothing should wait between the server and this PC.
+        _put_secret(info, secret_store.protect(self._secret, self.username,
+                                               new_password))
         if before_write is not None:
             before_write(sealed, login)
-        info = dict(self.info)
-        # Under the password scheme the stored Secret Key is sealed with the
-        # password too; DPAPI does not care, but re-protecting is harmless.
-        info["secret_key"] = secret_store.protect(self._secret, self.username,
-                                                  new_password)
         _write_text(_path(self.username, KEYSET_FILE), sealed)
         _write_info(self.username, info)
         self.info = info
         self.login_key = login
+
+    @property
+    def keyring_notice_due(self) -> bool:
+        """Must the user still be told that the Secret Key is now locked to
+        this computer as well?"""
+        return self.info.get(KEYRING_NOTICE) == "due"
+
+    def keyring_notice_shown(self) -> None:
+        info = dict(self.info)
+        info[KEYRING_NOTICE] = "shown"
+        _write_info(self.username, info)
+        self.info = info
 
     def set_recovery(self, sealed_recovery: str) -> None:
         """A new recovery copy (a new phrase); the old copy is replaced, not
@@ -969,11 +1049,7 @@ def unlock(username: str, password: str, secret_key_text: str = None) -> Account
         typed = account_crypto.parse_secret_key(secret_key_text)
         secret = typed
     else:
-        try:
-            secret = secret_store.unprotect(info.get("secret_key"), username,
-                                            password)
-        except secret_store.Unavailable:
-            raise SecretKeyNeeded(username) from None
+        secret = _stored_secret(info, username, password)
     keyset, login = account_crypto.unlock_account(username, password, secret,
                                                   sealed)
     if old:
@@ -983,8 +1059,16 @@ def unlock(username: str, password: str, secret_key_text: str = None) -> Account
     _remove_old_files(username)
     if typed is not None:
         info = dict(info)
-        info["secret_key"] = secret_store.protect(typed, username, password)
+        # A keyring that just did not open is not asked about again: the
+        # user took the Emergency Kit because of it.
+        kept = info.get("secret_key")
+        ask = not (isinstance(kept, dict)
+                   and kept.get("scheme") == secret_store.SCHEME_DEVICE)
+        _put_secret(info, secret_store.protect(typed, username, password,
+                                               prompt=ask))
         _write_info(username, info)
+    else:
+        info = _upgrade_secret(username, info, secret, password)
     old_login = None
     if (info.get("convert") or {}).get("server"):
         old_login = account_crypto.login_key_for(username, password, secret,
@@ -1072,11 +1156,7 @@ def convert(username: str, password: str, secret_key_text: str = None) -> Accoun
     if secret_key_text:
         secret = account_crypto.parse_secret_key(secret_key_text)
     else:
-        try:
-            secret = secret_store.unprotect(info.get("secret_key"), username,
-                                            password)
-        except secret_store.Unavailable:
-            raise SecretKeyNeeded(username) from None
+        secret = _stored_secret(info, username, password)
     made = account_crypto.convert_keyset(
         username, password, secret,
         _read_text(os.path.join(folder, legacy_names.KEYSET_FILE)))
@@ -1148,7 +1228,7 @@ def _rewrite_old_account(username: str, info: dict, keyset: dict, secret: bytes,
         fresh = dict(info)
         fresh["format"] = ACCOUNT_FORMAT
         fresh["converted_at"] = vault.utc_now()
-        fresh["secret_key"] = secret_store.protect(secret, username, password)
+        _put_secret(fresh, secret_store.protect(secret, username, password))
         vaults = {}
         for vault_id, record in extra.items():
             record = dict(record)
@@ -1194,8 +1274,8 @@ def stored_secret(username: str, password: str) -> bytes:
     """
     info = _read_any_info(username)
     try:
-        return secret_store.unprotect(info.get("secret_key"), username, password)
-    except (secret_store.Unavailable, CryptoError):
+        return _stored_secret(info, username, password)
+    except CryptoError:
         raise SecretKeyNeeded(username) from None
 
 
@@ -1242,8 +1322,8 @@ def adopt_from_server(username: str, me: dict, keyset: dict, secret: bytes,
                 "mode": MODE_PERSONAL, "created_at": vault.utc_now(),
                 "personal_vault": vault_id, "fingerprints_seen": {},
                 "vaults": {}}
-    info.update({"public_key": me["public_key"], "server": server,
-                 "secret_key": secret_store.protect(secret, username, password)})
+    info.update({"public_key": me["public_key"], "server": server})
+    _put_secret(info, secret_store.protect(secret, username, password))
     info.pop("convert", None)       # the server is in step: nothing to tell
     _write_text(os.path.join(folder, KEYSET_FILE), me["keyset"])
     _write_text(os.path.join(folder, RECOVERY_FILE), me["recovery"])
@@ -1268,7 +1348,7 @@ def replace_keys(username: str, sealed_keyset: str, sealed_recovery: str,
                              sealed_keyset, sealed_recovery)
         return
     info = dict(info)
-    info["secret_key"] = secret_store.protect(secret, username, password)
+    _put_secret(info, secret_store.protect(secret, username, password))
     _write_text(_path(username, KEYSET_FILE), sealed_keyset)
     _write_text(_path(username, RECOVERY_FILE), sealed_recovery)
     _write_info(username, info)

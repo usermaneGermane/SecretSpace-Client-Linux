@@ -83,8 +83,9 @@ def test_the_post_quantum_fallback_is_bundled():
     pins = dict(build_deb.vendored())
     assert (pins["kyber-py"], pins["dilithium-py"]) == ("1.2.0", "1.5.1")
     with open(os.path.join(build_deb.ROOT, "requirements.txt"), encoding="utf-8") as f:
-        wanted = dict(line.split("#", 1)[0].strip().split("==")
-                      for line in f if "==" in line.split("#", 1)[0])
+        # Without comments and without "; sys_platform == ..." conditions.
+        lines = [line.split("#", 1)[0].split(";", 1)[0].strip() for line in f]
+    wanted = dict(line.split("==") for line in lines if "==" in line)
     assert wanted == {"kyber-py": pins["kyber-py"],
                       "dilithium-py": pins["dilithium-py"]}
     with open(os.path.join(build_deb.SOURCE_DIR, "pq_fallback.py"), encoding="utf-8") as f:
@@ -163,7 +164,7 @@ def test_control_file(tree):
     assert fields["Architecture"] == "all"
     assert int(fields["Installed-Size"]) > 0
     for dep in ("python3-tk", "python3-cryptography", "python3-argon2",
-                "python3-pil.imagetk"):
+                "python3-secretstorage", "python3-pil.imagetk"):
         assert dep in fields["Depends"]
     assert text.endswith("\n")
 

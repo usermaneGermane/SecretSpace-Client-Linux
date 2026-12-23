@@ -153,26 +153,45 @@ unlock* (0.x has it; here you press **Sync**).
 
 On Linux:
 
-- **The Secret Key is kept under your master password** (Argon2id, then
-  AES-GCM), not by the system as Windows does with DPAPI. So a copy of the
-  account folder opens on another PC with the master password alone; keep
-  your backups as private as your vault files. The desktop keyring may take
-  this over later. It also means that **after a recovery the account gets a
-  new Secret Key** (the stored one is sealed under the forgotten password):
-  save the new Emergency Kit the recovery shows you.
+- **The Secret Key is locked with your master password and a key in your
+  login keyring** (5.3.6; GNOME Keyring, KWallet), so a copy of the account
+  folder does not open on another PC and gives nothing to guess the master
+  password against. (A copy of your whole home folder also holds the
+  keyring, which is locked by your Linux login password.) **Keep your
+  Emergency Kit:** you need it if the login keyring is lost, for example
+  after your Linux login password was reset, or to go back to 5.3.5 or older.
+  Without a login keyring that can be used, the Secret Key is kept under the
+  master password alone, as before 5.3.6: a copy of the folder then opens
+  with the master password, so keep your backups private. The same goes for
+  backups made before 5.3.6.
+- **After a recovery the account gets a new Secret Key** (the stored one is
+  sealed under the forgotten password): save the new Emergency Kit the
+  recovery shows you.
 - The account folders are `700` and their files `600`, like the vault
   folder; a saved Emergency Kit is `600` too.
 - *Settings → Backup and export → Backup → Open folder* opens the folder with `xdg-open`.
 
 | File | What it is |
 | --- | --- |
-| `accounts/<name>/account.json` | nothing secret, and the Secret Key sealed under your master password |
+| `accounts/<name>/account.json` | nothing secret, and the Secret Key sealed under your master password and the key in your login keyring |
 | `accounts/<name>/keyset.ssk` | the account's keys, under master password + Secret Key |
 | `accounts/<name>/recovery.ssk` | the same keys, under the 12-word recovery phrase |
 | `accounts/<name>/vaults/<id>.ssv` | one vault's entries (+ `.bak`) |
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 5.3.6: your Secret Key is locked to this computer
+
+SecretSpace kept your Secret Key in the account folder under your master
+password alone, so someone who copied the folder could try passwords on it.
+Now it also needs a key from your login keyring (GNOME Keyring, KWallet).
+This happens at your next unlock, and SecretSpace tells you once. You unlock
+as before. **Keep your Emergency Kit:** you need it if the login keyring is
+lost (a reset of the Linux login password can do that), or if you go back to
+an older version. Without a login keyring nothing changes. Details:
+*How this PC keeps your Secret Key* under
+[What is different from Windows](#what-is-different-from-windows).
 
 ## New in 5.3.5: entries without a password
 
@@ -1020,9 +1039,11 @@ More about the repository and its key:
 [SecretSpace-apt](https://github.com/usermaneGermane/SecretSpace-apt).
 
 **On a fresh Ubuntu**, apt may answer *"has unmet dependencies … is not
-installable"* for `python3-tk`, `python3-argon2` or `python3-pil.imagetk`.
+installable"* for `python3-tk`, `python3-argon2`, `python3-secretstorage`
+or `python3-pil.imagetk`.
 That means its package lists are not downloaded yet, or the *universe*
-section is off (Argon2 is in universe). Run these, then the install again:
+section is off (Argon2 is in universe, on 24.04 SecretStorage too). Run
+these, then the install again:
 
 ```bash
 sudo apt update
@@ -1047,7 +1068,8 @@ python3 deb/build_deb.py          # writes build/secretspace_<version>_all.deb
 ```
 
 Then install it — apt pulls in Tk, cryptography, Argon2 (`python3-argon2`, in
-the *universe* section, on by default on Ubuntu desktops) and Pillow from Ubuntu
+the *universe* section, on by default on Ubuntu desktops), SecretStorage
+(`python3-secretstorage`, for the login keyring) and Pillow from Ubuntu
 (if it says they are not installable, see *On a fresh Ubuntu* above):
 
 ```bash
@@ -1165,10 +1187,14 @@ with the Secret Key from your Emergency Kit.
   counterpart: after a lock you type the master password again, and that
   row is not in Settings.
 - **How this PC keeps your Secret Key.** Windows keeps it under DPAPI, tied
-  to the Windows user. Linux keeps it in `account.json` encrypted under the
-  master password (Argon2id, then AES-GCM), so no keyring daemon is needed;
-  a stolen account folder is then as strong as the master password. A
-  folder copied from Windows asks for the Emergency Kit once.
+  to the Windows user. Linux keeps it in `account.json`, encrypted with a key
+  made from the master password (Argon2id) and 32 random bytes in the login
+  keyring (item *SecretSpace device key (name)*; do not delete it). If the
+  keyring is locked, SecretSpace asks you to unlock it and try again. With no
+  keyring to use, the master password alone protects it, and a stolen account
+  folder is then as strong as that password. A folder copied from Windows
+  asks for the Emergency Kit once. `secretspace-cli` needs the keyring as
+  well: over SSH, with nobody logged in at the desktop, it is usually locked.
 - **Post-quantum on an older `cryptography`.** The Windows app always has
   `cryptography` 49 with ML-KEM and ML-DSA. Ubuntu 22.04 and 24.04 ship an
   older one, so the package's bundled kyber-py and dilithium-py do that work

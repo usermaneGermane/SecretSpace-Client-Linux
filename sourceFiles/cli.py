@@ -185,7 +185,11 @@ def unlock_with_password(term, username):
     except accounts.NeedsConversion:
         raise Problem("This account is from SecretSpace 3. Open it in the app "
                       "once, which converts it.") from None
-    except accounts.SecretKeyNeeded:
+    except accounts.SecretKeyNeeded as e:
+        if e.reason:
+            raise Problem(f"{e.reason} The account's Secret Key needs a key "
+                          "from it. Unlock the login keyring, or open the "
+                          "account in the app, and try again.") from None
         raise Problem("This device does not have the account's Secret Key. "
                       "Open it in the app once; it asks for the Emergency "
                       "Kit.") from None

@@ -169,6 +169,17 @@ jobs:
           timeout 15 xvfb-run -a secretspace
           code=$?
           [ "$code" -eq 124 ] || { echo "secretspace exited after less than 15 s (code $code)"; exit 1; }
+      - name: The device key, in a real GNOME Keyring
+        # The system's python3-secretstorage (3.3.1 / 3.3.3) and a keyring
+        # daemon of its own, in a throwaway home on a private session bus.
+        timeout-minutes: 5
+        run: |
+          set -eu
+          dpkg -s python3-secretstorage | grep Version
+          sudo apt-get install -y --no-install-recommends gnome-keyring dbus
+          export HOME=$(mktemp -d)
+          unset XDG_DATA_HOME XDG_RUNTIME_DIR
+          timeout 180 dbus-run-session -- /usr/bin/python3 -I deb/tests/keyring_round_trip.py /usr/lib/secretspace
       - name: Remove it
         run: |
           sudo apt-get remove -y secretspace

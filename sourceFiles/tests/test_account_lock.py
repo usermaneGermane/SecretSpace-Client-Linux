@@ -100,6 +100,7 @@ class Window:
     _holding = gui.PasswordManagerGUI._holding
     _hold_account = gui.PasswordManagerGUI._hold_account
     _release_account = gui.PasswordManagerGUI._release_account
+    _waiting = gui.PasswordManagerGUI._waiting
     unlock_vault = gui.PasswordManagerGUI.unlock_vault
     open_account = gui.PasswordManagerGUI.open_account
 

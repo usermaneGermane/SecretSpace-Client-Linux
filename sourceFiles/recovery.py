@@ -14,8 +14,8 @@ Where the copy comes from:
 
 The Secret Key: this PC keeps the one it has when it can read it (Windows
 DPAPI does not need the master password). Otherwise -- a new PC, or Linux,
-where the stored key is sealed under the forgotten password -- a new Secret
-Key is made and a new Emergency Kit shown. Either way the phrase alone is
+where the stored key is sealed under the forgotten password (with or without
+the login keyring's device key) -- a new Secret Key is made and a new Emergency Kit shown. Either way the phrase alone is
 enough, as it must be for someone who lost both password and kit.
 
 An account on a server is changed there first (POST /v2/recovery, proving
@@ -104,7 +104,11 @@ class Pending:
         accounts.replace_keys(self.username, self.sealed_keyset,
                               self.sealed_recovery, self._secret, self.password,
                               self.opened.keyset)
-        account = accounts.unlock(self.username, self.password)
+        try:
+            account = accounts.unlock(self.username, self.password)
+        except accounts.SecretKeyNeeded:        # the keyring locked just now
+            account = accounts.unlock(self.username, self.password,
+                                      self.secret_key_text)
         return account, account.load_vault()
 
 
@@ -171,7 +175,8 @@ def prepare(opened: Opened, new_password: str) -> Pending:
     if opened.local:
         try:
             # DPAPI (Windows) reads it without the master password; the
-            # password scheme (Linux) cannot, as that password is forgotten.
+            # schemes of Linux cannot, as that password is forgotten (and
+            # the login keyring is then not asked either).
             secret = secret_store.unprotect(
                 accounts._read_any_info(opened.username).get("secret_key"),
                 opened.username, "")

@@ -497,7 +497,10 @@ def sign_in_dialog(app):
                 if conversion_ui.ask_conversion(app, username, on_server=True):
                     sign_in(convert=True)
                 return
-            if isinstance(e, accounts.SecretKeyNeeded):
+            if isinstance(e, accounts.SecretKeyNeeded) and e.reason:
+                text = (f"{e.reason} Unlock it and try again, or enter the "
+                        "Secret Key from your Emergency Kit.")
+            elif isinstance(e, accounts.SecretKeyNeeded):
                 text = ("Enter the Secret Key from your Emergency Kit — this PC "
                         "does not have it for this password.")
             else:
