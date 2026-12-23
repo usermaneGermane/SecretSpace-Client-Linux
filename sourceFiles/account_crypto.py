@@ -22,8 +22,8 @@ Libraries: ``cryptography`` for AES-GCM, HKDF and X25519 (all present in the
 old 3.4 that Ubuntu 22.04 ships); Argon2id from ``cryptography`` >= 44 where it
 exists (Windows), else from argon2-cffi (Ubuntu's python3-argon2). Both give
 the same bytes for the same inputs -- the tests hold them to it. ML-KEM-768
-and ML-DSA-65 likewise: ``cryptography`` >= 49 where it exists, else the
-bundled pure-Python pq_fallback (see :func:`pq_backend`).
+and ML-DSA-65 likewise: ``cryptography`` where it has them (48 / 49), else
+the bundled pure-Python pq_fallback (see :func:`pq_backend`).
 
 Two formats. Format 2 is what this version writes. Format 1 is what
 SecretSpace 3 wrote, when the project was still called PassMan and that name
@@ -34,13 +34,16 @@ the old names themselves are in legacy_names.py.
 """
 
 import base64
+import functools
 import hashlib
 import hmac
+import importlib
 import json
 import os
 import struct
 import unicodedata
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (Ed25519PrivateKey,
                                                                Ed25519PublicKey)
@@ -481,24 +484,42 @@ ED25519_SIG_LEN = 64
 WRAPPED_PQ_LEN = 1 + 32 + MLKEM_CT_LEN + NONCE_LEN + KEY_LEN + 16  # 1181
 
 
-# Linux (owner decision D3): ML-KEM / ML-DSA come from ``cryptography`` when
-# it has them (49 or newer), else from the bundled pure-Python fallback
-# (pq_fallback.py: kyber-py + dilithium-py) -- Ubuntu 24.04's
-# python3-cryptography is 41. The same keys and wraps either way; only an
-# ML-DSA signature differs each time (it is randomised) and verifies with
-# both. Ed25519, X25519, AES-GCM and HKDF are always ``cryptography``'s.
+# Linux (owner decision D3): ML-KEM and ML-DSA come from ``cryptography``
+# where it has them (ML-KEM from 48, ML-DSA from 49), each on its own, else
+# from the bundled pure-Python fallback (pq_fallback.py: kyber-py +
+# dilithium-py). Every Ubuntu LTS so far needs the fallback: its
+# python3-cryptography is 3.4 (22.04), 41 (24.04) or 46 (26.04). The same
+# keys and wraps either way; only an ML-DSA signature differs each time (it
+# is randomised) and verifies with both. The fallback is NOT constant-time
+# (SEC-54; README, "Post-quantum on Ubuntu's cryptography"), so it is used
+# only for what ``cryptography`` cannot do. Ed25519, X25519, AES-GCM and
+# HKDF are always ``cryptography``'s.
 #: Names the backend to use ("cryptography" or "fallback"): for the tests,
 #: which hold both to the same vectors. Unset: cryptography if it can.
 PQ_BACKEND_ENV = "SECRETSPACE_PQ_BACKEND"
-PQ_NATIVE, PQ_FALLBACK = "cryptography", "fallback"
+PQ_NATIVE, PQ_FALLBACK, PQ_MIXED = "cryptography", "fallback", "mixed"
+
+
+@functools.lru_cache(maxsize=None)
+def _native_module(name: str, key_class: str, seed_len: int):
+    """``cryptography``'s module for one algorithm, or None. Tried out once:
+    the module can be there while the OpenSSL under it lacks the algorithm."""
+    try:
+        module = importlib.import_module(
+            "cryptography.hazmat.primitives.asymmetric." + name)
+        getattr(module, key_class).from_seed_bytes(
+            bytes(seed_len)).public_key().public_bytes_raw()
+    except Exception:                   # ImportError, UnsupportedAlgorithm ...
+        return None
+    return module
 
 
 def _native_pq():
-    try:
-        from cryptography.hazmat.primitives.asymmetric import mldsa, mlkem
-    except ImportError:
-        return None
-    return mlkem, mldsa
+    """(ML-KEM, ML-DSA) of ``cryptography``, None for one it lacks; None when
+    it has neither."""
+    found = (_native_module("mlkem", "MLKEM768PrivateKey", 64),
+             _native_module("mldsa", "MLDSA65PrivateKey", 32))
+    return None if found == (None, None) else found
 
 
 def _fallback_pq():
@@ -509,14 +530,26 @@ def _fallback_pq():
     return pq_fallback.mlkem, pq_fallback.mldsa
 
 
-def pq_backend() -> str:
-    """"cryptography", "fallback", or "" when neither is there."""
+def _pq_parts() -> list:
+    """For ML-KEM and for ML-DSA: (which backend, its module), ("", None)
+    when there is none."""
     wanted = os.environ.get(PQ_BACKEND_ENV, "")
-    if wanted != PQ_FALLBACK and _native_pq() is not None:
-        return PQ_NATIVE
-    if wanted != PQ_NATIVE and _fallback_pq() is not None:
-        return PQ_FALLBACK
-    return ""
+    none = (None, None)
+    native = none if wanted == PQ_FALLBACK else _native_pq() or none
+    fallback = none if wanted == PQ_NATIVE or None not in native \
+        else _fallback_pq() or none
+    return [(PQ_NATIVE, n) if n is not None
+            else (PQ_FALLBACK, f) if f is not None else ("", None)
+            for n, f in zip(native, fallback)]
+
+
+def pq_backend() -> str:
+    """"cryptography", "fallback", "mixed" (one each), or "" when ML-KEM or
+    ML-DSA is not there at all."""
+    names = {name for name, _ in _pq_parts()}
+    if "" in names:
+        return ""
+    return names.pop() if len(names) == 1 else PQ_MIXED
 
 
 def pq_available() -> bool:
@@ -525,17 +558,28 @@ def pq_available() -> bool:
     return bool(pq_backend())
 
 
+def pq_in_use() -> str:
+    """Which code does the post-quantum work here, for the user: Settings
+    and ``secretspace-cli status``."""
+    parts = _pq_parts()
+    if "" in (name for name, _ in parts):
+        return "none"
+    slow = [what for what, (name, _) in zip(("ML-KEM", "ML-DSA"), parts)
+            if name == PQ_FALLBACK]
+    if not slow:
+        return "the system's cryptography library"
+    note = "bundled Python code, not constant-time"
+    if len(slow) == 2:
+        return note
+    return f"the system's cryptography library; for {slow[0]}, {note}"
+
+
 def _pq():
-    backend = pq_backend()
-    found = None
-    if backend == PQ_NATIVE:
-        found = _native_pq()
-    elif backend == PQ_FALLBACK:
-        found = _fallback_pq()
-    if found is None:
+    (_, mlkem), (_, mldsa) = _pq_parts()
+    if mlkem is None or mldsa is None:
         raise CryptoError("Post-quantum protection needs cryptography 49 or "
                           "newer, or the bundled kyber-py and dilithium-py.")
-    return found
+    return mlkem, mldsa
 
 
 def pq_seeds(keyset: dict):
@@ -882,6 +926,56 @@ def open_vault_name(vault_key: bytes, vault_id: bytes, sealed: str) -> str:
             continue
     raise CryptoError("The vault's name could not be read: wrong key, or "
                       "it is damaged.")
+
+
+# ===========================================================================
+# The sealed part of account.json (accounts.py, SEC-48)
+# ===========================================================================
+#: How the part is sealed; stored beside it and bound into it.
+ACCOUNT_INFO_VERSION = 1
+
+
+def _account_info_context(username: str) -> bytes:
+    # A sealed part put into another account's file does not open there.
+    return b"SecretSpace4 account file\x00v%d\x00" % ACCOUNT_INFO_VERSION \
+        + unicodedata.normalize("NFKC", username).encode("utf-8")
+
+
+def _account_info_key(keyset: dict) -> bytes:
+    """From the personal vault's key, which only an unlocked account has and
+    which stays the same when the password or the phrase changes."""
+    return _hkdf(_unb64(keyset["personal_vault_key"], "vault key"), b"",
+                 b"SecretSpace4 account file key|v1")
+
+
+def seal_account_info(keyset: dict, username: str, info: dict) -> dict:
+    """What account.json keeps about vaults, contacts and settings, as
+    {"v", "nonce", "ciphertext"}."""
+    nonce = os.urandom(NONCE_LEN)
+    plain = json.dumps(info, sort_keys=True, ensure_ascii=False,
+                       separators=(",", ":")).encode("utf-8")
+    return {"v": ACCOUNT_INFO_VERSION, "nonce": _b64(nonce),
+            "ciphertext": _b64(AESGCM(_account_info_key(keyset)).encrypt(
+                nonce, plain, _account_info_context(username)))}
+
+
+def open_account_info(keyset: dict, username: str, sealed) -> dict:
+    """CryptoError for anything but what :func:`seal_account_info` made for
+    this account."""
+    damaged = CryptoError("The sealed part of the account file is damaged.")
+    if not isinstance(sealed, dict) or sealed.get("v") != ACCOUNT_INFO_VERSION:
+        raise damaged
+    try:
+        plain = AESGCM(_account_info_key(keyset)).decrypt(
+            _unb64(sealed.get("nonce"), "account file"),
+            _unb64(sealed.get("ciphertext"), "account file"),
+            _account_info_context(username))
+        info = json.loads(plain.decode("utf-8"))
+    except (InvalidTag, ValueError, TypeError):
+        raise damaged from None
+    if not isinstance(info, dict):
+        raise damaged
+    return info
 
 
 # ===========================================================================

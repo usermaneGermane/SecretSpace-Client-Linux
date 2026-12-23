@@ -78,8 +78,10 @@ DEPENDS = [
 ]
 
 #: Files of sourceFiles/ that go into the package; the tests stay behind.
-#: The typeface (Manrope) travels with the program, licence beside it.
-SOURCE_PATTERNS = (".py", ".png", ".ttf", "-OFL.txt")
+#: The typeface (Manrope) travels with the program, licence beside it, and
+#: the Public Suffix List (site_match.py), its licence notice in it.
+SOURCE_PATTERNS = (".py", ".png", ".ttf", "-OFL.txt",
+                   "public_suffix_list.dat")
 #: The icons in deb/icons (tools/make_icons.py), each installed into hicolor.
 ICON_SIZES = (16, 24, 32, 48, 64, 128, 256, 512)
 
@@ -233,6 +235,14 @@ Copyright: 2018 The Manrope Project Authors
 License: OFL-1.1
  The SIL Open Font License, version 1.1; its text is in
  /usr/lib/secretspace/sourceFiles/Manrope-OFL.txt.
+
+Files: usr/lib/secretspace/sourceFiles/public_suffix_list.dat
+Copyright: Mozilla Foundation and the Public Suffix List contributors
+License: MPL-2.0
+ The Public Suffix List, https://publicsuffix.org, unchanged. On Debian
+ systems the Mozilla Public License 2.0 is in
+ /usr/share/common-licenses/MPL-2.0; it is also at
+ https://mozilla.org/MPL/2.0/.
 
 Files: usr/lib/secretspace/lib/*
 Comment: bundled Python libraries; each one's licence is in its

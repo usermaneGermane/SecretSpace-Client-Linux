@@ -183,6 +183,18 @@ def test_the_typeface_travels_with_its_licence(tree):
     assert "No licence has been granted" not in text
 
 
+def test_the_public_suffix_list_travels_with_its_notice(tree):
+    """Without it a login of one site under github.io or co.uk could not be
+    told from its neighbour's (site_match)."""
+    path = ("usr", "lib", "secretspace", "sourceFiles",
+            "public_suffix_list.dat")
+    text = read(tree, *path)
+    assert "Mozilla Public" in text.splitlines()[0]
+    assert "\ngithub.io\n" in text and "\nco.uk\n" in text
+    about = read(tree, "usr", "share", "doc", "secretspace", "copyright")
+    assert "/".join(path) in about and "License: MPL-2.0" in about
+
+
 def test_copyright_lists_bundled_libraries(tree):
     assert "fakelib 1.0" in read(tree, "usr", "share", "doc", "secretspace", "copyright")
 

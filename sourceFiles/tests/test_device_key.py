@@ -372,7 +372,8 @@ def test_two_folders_share_the_key(ring, tmp_path, monkeypatch):
 def test_an_unlock_adds_the_device_key(old_account, ring):
     account = accounts.unlock("alice", PW)
     record = stored()["secret_key"]
-    assert record["scheme"] == "device" and account.info == stored()
+    assert record["scheme"] == "device" == \
+        account.info["secret_key"]["scheme"]
     assert account.keyring_notice_due
     before = file_bytes()
     again = accounts.unlock("alice", PW)            # done once
@@ -417,13 +418,17 @@ def test_a_failed_upgrade_keeps_the_old_record(old_account, ring, monkeypatch,
                                                failure):
     before = file_bytes()
     if failure == "write":
-        def full(username, info):
+        def full(username, info, keyset):
             raise OSError("disk full")
         monkeypatch.setattr(accounts, "_write_info", full)
     elif failure == "raced":
-        real = accounts._read_info
-        monkeypatch.setattr(accounts, "_read_info",
-                            lambda u: dict(real(u), server={"url": "x"}))
+        real, reads = accounts._read_any_info, []
+
+        def raced(username):
+            reads.append(username)
+            raw = real(username)
+            return raw if len(reads) == 1 else dict(raw, server={"url": "x"})
+        monkeypatch.setattr(accounts, "_read_any_info", raced)
     else:
         real = secret_store.unprotect
 
@@ -511,7 +516,7 @@ def test_an_older_version_asks_for_the_kit(ring):
     new = make()
     info = stored()
     info["secret_key"]["scheme"] = "from the future"
-    accounts._write_info("alice", info)
+    accounts._write_raw("alice", info)
     with pytest.raises(secret_store.Unavailable, match="does not know"):
         secret_store.unprotect(info["secret_key"], "alice", PW)
     with pytest.raises(accounts.SecretKeyNeeded):

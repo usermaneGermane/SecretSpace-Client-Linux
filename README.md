@@ -159,7 +159,7 @@ On Linux:
   password against. (A copy of your whole home folder also holds the
   keyring, which is locked by your Linux login password.) **Keep your
   Emergency Kit:** you need it if the login keyring is lost, for example
-  after your Linux login password was reset, or to go back to 5.3.5 or older.
+  after your Linux login password was reset.
   Without a login keyring that can be used, the Secret Key is kept under the
   master password alone, as before 5.3.6: a copy of the folder then opens
   with the master password, so keep your backups private. The same goes for
@@ -173,13 +173,31 @@ On Linux:
 
 | File | What it is |
 | --- | --- |
-| `accounts/<name>/account.json` | nothing secret, and the Secret Key sealed under your master password and the key in your login keyring |
+| `accounts/<name>/account.json` | your username, the personal vault's id, the server's address and the Secret Key as this PC keeps it (under your master password and the key in your login keyring); sealed under a key from your personal vault: the vaults' names, the contacts and the settings *(5.3.7)* |
 | `accounts/<name>/keyset.ssk` | the account's keys, under master password + Secret Key |
 | `accounts/<name>/recovery.ssk` | the same keys, under the 12-word recovery phrase |
 | `accounts/<name>/vaults/<id>.ssv` | one vault's entries (+ `.bak`) |
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 5.3.7: autofill, AI agents and names in the account file
+
+- **Autofill** offers a login on its own site and the sites under it, no
+  longer on the parent site: one saved for `login.example.com` is not offered
+  on `example.com`. Missing one? Shorten the entry's address. Details:
+  [browser autofill](#new-in-520-browser-autofill).
+- **AI agents:** you are asked before a list of your entries is sent, and
+  *Names only* leaves out the usernames and web addresses. Details:
+  [AI agents](#new-in-29-ai-agents-mcp).
+- **`account.json`** no longer shows vault names, contacts and settings: they
+  are encrypted at your next unlock. If that part is damaged, SecretSpace
+  says so and asks before it goes on without your checked contacts.
+- **Post-quantum:** *Settings → Security* and `secretspace-cli status` say
+  which code does it. Details:
+  [Post-quantum on Ubuntu's cryptography](#post-quantum-on-ubuntus-cryptography).
+- **No simple way back:** 5.3.6 and older do not open an account that 5.3.7
+  has opened. Copy the account folder first if you want to be able to.
 
 ## New in 5.3.6: your Secret Key is locked to this computer
 
@@ -368,8 +386,12 @@ messaging*), and passwords never leave the PC.
   Alt+Shift+L) and an entry there. A field you cannot see is never filled.
 - **The site comes from the browser** (the address of the tab, or of the
   frame the form is in), not from anything the page says. An entry is
-  offered when its address is the page's host, or one is a subdomain of
-  the other (`www.` ignored): the Android app's rules. An `http://` page
+  offered when its address is the page's host or a parent of it: an entry
+  for `example.com` (or `www.example.com`) also on `login.example.com`,
+  never the other way round *(5.3.7)*. An entry for an ending that many
+  owners share (`github.io`, `co.uk`) is offered on exactly that host; the
+  bundled [Public Suffix List](https://publicsuffix.org) says which these
+  are, and nothing is looked up online. An `http://` page
   only gets an entry whose address is `http://`. An entry whose address
   is `ssh://`, `sftp://` or `rdp://` is never offered, on any page
   *(5.2.1)*. A login form in a frame of another site is matched by that
@@ -670,9 +692,8 @@ It is the same as in SecretSpace for Windows 4.15.
   package brings along (pinned by hash in `deb/vendor.txt`, like its other
   libraries). Both give the same keys and wraps, held to the same test
   vectors as the Windows app; the fallback is slower (from a few to about
-  fifty milliseconds per step, unnoticeable for a sync) and not constant-time,
-  which matters only to someone who can already time programs on your own
-  PC.
+  fifty milliseconds per step, unnoticeable for a sync) and not constant-time:
+  see [Post-quantum on Ubuntu's cryptography](#post-quantum-on-ubuntus-cryptography).
 
 Older wraps keep working. In 2.13 - 2.15 nothing changed until you turned
 the switch on; 5.0 has no switch.
@@ -780,10 +801,18 @@ vaults, and copy the configuration into the MCP settings of your AI tool.
   get and the exact command (since 5.3.1 on one line, with the agent's
   reason, its folder, each part and every variable under *Show details*).
   *Allow once* is the only yes; no answer in a minute is a no.
+- **Every list is asked about too** *(5.3.7)*. The window says which fields
+  would be sent, and for how many entries: name, username, web address, the
+  vault it is in, an id, and which fields are filled in. With *Names only*
+  ticked, no usernames and no web addresses: a search then looks in the
+  names only, and both are also taken out of a command's output. SecretSpace
+  remembers the box; it is in *Settings → AI agents (MCP)* too, and off
+  until you tick it. What is sent usually goes to the company that runs the
+  AI.
 - **The secret goes to the command, not to the model:** as environment
   variables. The output goes back with the values replaced by `[hidden]`.
-- Agents can list names, usernames and addresses of chosen vaults
-  (`list_entries`) and ask to run a command (`run_with_secrets`). They cannot
+- Agents can ask for a list of the entries in the chosen vaults
+  (`list_entries`) and to run a command (`run_with_secrets`). They cannot
   add or change anything. Both are noted in an encrypted log on this device.
 - **What it is not:** an allowed command can do anything with what it gets,
   also send it away or write it down in a form that is not recognised. And,
@@ -1196,15 +1225,43 @@ with the Secret Key from your Emergency Kit.
   asks for the Emergency Kit once. `secretspace-cli` needs the keyring as
   well: over SSH, with nobody logged in at the desktop, it is usually locked.
 - **Post-quantum on an older `cryptography`.** The Windows app always has
-  `cryptography` 49 with ML-KEM and ML-DSA. Ubuntu 22.04 and 24.04 ship an
-  older one, so the package's bundled kyber-py and dilithium-py do that work
-  (see [New in 2.13](#new-in-213-post-quantum-protection)): the same keys
-  and signatures, a little slower.
+  `cryptography` 49 with ML-KEM and ML-DSA. Ubuntu 22.04, 24.04 and 26.04
+  ship an older one, so the package's bundled kyber-py and dilithium-py do
+  that work: the same keys and signatures, a little slower and
+  [not constant-time](#post-quantum-on-ubuntus-cryptography).
 - **Private files.** The account and vault files are readable by your user
   only (`600`, folders `700`); on Windows the folder's permissions come from
   `%APPDATA%`.
 - **The command line on the PATH.** The package installs `secretspace-cli`
   in `/usr/bin`, beside `secretspace`.
+
+### Post-quantum on Ubuntu's cryptography
+
+Ubuntu 22.04, 24.04 and 26.04 ship a `cryptography` (3.4, 41 and 46) without
+ML-KEM and ML-DSA, so there the bundled Python code does them. It is **not
+constant-time**: how long a step takes depends on the secret key in it.
+Someone who can time those steps very often and very exactly might learn
+something about the key. That is mostly a program already running on your PC;
+the sync server also sees how fast the app answers, over a network and with
+much noise. We know of no such attack on SecretSpace, and have not measured
+that there is none.
+
+| What uses a secret post-quantum key | When |
+| --- | --- |
+| making both keys again from your account's keys | with each step below, and to show your fingerprint |
+| opening a vault's key (ML-KEM) | when a vault other than your personal one is first opened after an unlock, and when a sync brings a new key |
+| signing (ML-DSA) | when a sync signs new lines of a vault's change log, and when you make, share or re-key a vault or your post-quantum keys are first published |
+
+Checking other people's signatures and wrapping a key for them use public
+keys only. Everything else (X25519, Ed25519, AES-GCM, Argon2id) is always
+done by the system's native libraries. Each vault key is under X25519
+**and** ML-KEM, and each signature is Ed25519 **and** ML-DSA, so a leaked
+post-quantum key alone opens and forges nothing today: it would take away the
+extra protection against a future quantum computer.
+
+*Settings → Security → Post-quantum protection* and `secretspace-cli status`
+say which code is in use. SecretSpace takes ML-KEM and ML-DSA from the
+system's `cryptography` as soon as it has them (48 and 49), each on its own.
 
 Everything else — syncing, the archive, revision history, 2FA codes,
 importing from other password managers, and the security notes and limits — works and
@@ -1433,6 +1490,10 @@ is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
 `secretspace` replaces it in one step.)
 
 ## License
+
+A copy of the [Public Suffix List](https://publicsuffix.org) (Mozilla and
+contributors) is bundled under the Mozilla Public License 2.0, unchanged and
+with its notice: `sourceFiles/public_suffix_list.dat`.
 
 SecretSpace for Linux is free software under the **GNU General Public License
 v3.0 only** (GPL-3.0-only) — see [LICENSE](LICENSE). You may use, study,

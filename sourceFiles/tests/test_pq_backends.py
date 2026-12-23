@@ -26,7 +26,7 @@ from account_crypto import CryptoError
 VECTORS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures",
                        "pq-vectors.json")
 
-HAS_NATIVE = ac._native_pq() is not None
+HAS_NATIVE = None not in (ac._native_pq() or (None,))
 HAS_FALLBACK = ac._fallback_pq() is not None
 BACKENDS = [pytest.param(ac.PQ_NATIVE, marks=pytest.mark.skipif(
                 not HAS_NATIVE, reason="this cryptography has no ML-KEM / ML-DSA")),
@@ -83,6 +83,77 @@ def test_the_fallback_only_when_cryptography_lacks_it(monkeypatch):
         ac._pq()
     with pytest.raises(CryptoError):
         ac.mlkem_public_of(ac.new_keyset())
+
+
+def test_each_algorithm_is_native_where_it_can_be(monkeypatch):
+    """cryptography 48: ML-KEM, no ML-DSA. The fallback only fills the gap."""
+    if not HAS_FALLBACK:
+        pytest.skip("kyber-py / dilithium-py not installed")
+    import pq_fallback
+    monkeypatch.delenv(ac.PQ_BACKEND_ENV, raising=False)
+    mine = object()
+    monkeypatch.setattr(ac, "_native_pq", lambda: (mine, None))
+    assert ac._pq() == (mine, pq_fallback.mldsa)
+    assert ac.pq_backend() == ac.PQ_MIXED and ac.pq_available()
+    assert ac.pq_in_use() == ("the system's cryptography library; for "
+                              "ML-DSA, bundled Python code, not constant-time")
+    monkeypatch.setattr(ac, "_native_pq", lambda: (None, mine))
+    assert ac._pq() == (pq_fallback.mlkem, mine)
+    assert "for ML-KEM, bundled" in ac.pq_in_use()
+    # Without the fallback half is not enough.
+    monkeypatch.setattr(ac, "_fallback_pq", lambda: None)
+    assert ac.pq_backend() == "" and ac.pq_in_use() == "none"
+    with pytest.raises(CryptoError):
+        ac._pq()
+
+
+def test_the_fallback_is_not_even_loaded_when_it_is_not_needed(monkeypatch):
+    monkeypatch.delenv(ac.PQ_BACKEND_ENV, raising=False)
+    monkeypatch.setattr(ac, "_native_pq", lambda: ("kem", "dsa"))
+    monkeypatch.setattr(ac, "_fallback_pq", lambda: 1 / 0)
+    assert ac._pq() == ("kem", "dsa") and ac.pq_backend() == ac.PQ_NATIVE
+    assert ac.pq_in_use() == "the system's cryptography library"
+
+
+def test_a_native_module_that_does_not_work_is_not_used(monkeypatch):
+    """The module can be there while its OpenSSL lacks the algorithm."""
+    class Key:
+        @staticmethod
+        def from_seed_bytes(seed):
+            raise UnsupportedAlgorithm("no ML-KEM in this OpenSSL")
+    from cryptography.exceptions import UnsupportedAlgorithm
+    module = type("M", (), {"MLKEM768PrivateKey": Key})
+    monkeypatch.setattr(ac.importlib, "import_module", lambda name: module)
+    look = ac._native_module.__wrapped__
+    assert look("mlkem", "MLKEM768PrivateKey", 64) is None
+
+    def missing(name):
+        raise ImportError(name)
+    monkeypatch.setattr(ac.importlib, "import_module", missing)
+    assert look("mldsa", "MLDSA65PrivateKey", 32) is None
+
+
+def test_settings_and_the_command_line_say_which_one(monkeypatch, tmp_path):
+    import accounts
+    import cli
+    import dialogs
+    monkeypatch.setattr(ac, "ARGON2_PASSES", 1)
+    monkeypatch.setattr(ac, "ARGON2_MEMORY_KIB", 1024)
+    account = accounts.prepare_account("alice", "a password").save()
+    out = []
+    term = type("T", (), {"out": staticmethod(out.append)})
+    args = type("A", (), {"account": None})
+    for has, text in ((HAS_NATIVE, "the system's cryptography library"),
+                      (HAS_FALLBACK, "bundled Python code, not constant-time")):
+        if not has:
+            continue
+        using(monkeypatch, ac.PQ_NATIVE if "system" in text else ac.PQ_FALLBACK)
+        hint = dialogs.pq_hint(account)
+        assert hint.startswith("Always on.") and hint.endswith(
+            f"In use: {text}.")
+        cli.cmd_status(term, args)
+        assert out[-2:] == ["alice: locked", f"Post-quantum: {text}"]
+    assert out
 
 
 def test_naming_a_backend_that_is_missing_gives_none(monkeypatch):

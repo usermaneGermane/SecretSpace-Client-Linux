@@ -20,8 +20,11 @@ Keys from a seed are the same bytes as ``cryptography``'s (the tests hold
 both to tests/fixtures/pq-vectors.json); so are a decapsulated secret and a
 verdict on a signature. A signature itself is hedged (randomised, empty
 context), as ``cryptography``'s is, so it differs each time but verifies
-with either. It is slower (tens of milliseconds) and not constant-time: a
-timing attack on the user's own PC is out of scope (DESIGN-PQC.md §9, D3).
+with either. It is slower (tens of milliseconds) and NOT constant-time: how
+long it takes depends on the secret keys it works with (SEC-54). So it is
+used only for what ``cryptography`` cannot do here, the app says when it is,
+and the README says which steps use a secret key ("Post-quantum on Ubuntu's
+cryptography"). X25519 and Ed25519 beside it are always native.
 
 Importing this raises ImportError when the libraries are missing.
 """
