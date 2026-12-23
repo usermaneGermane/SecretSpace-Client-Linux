@@ -1,5 +1,62 @@
 # SecretSpace for Linux
 
+[![Latest release](https://img.shields.io/github/v/release/usermaneGermane/SecretSpace-Client-Linux?label=release)](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases/latest)
+[![Licence](https://img.shields.io/github/license/usermaneGermane/SecretSpace-Client-Linux?label=licence)](LICENSE)
+[![tests](https://img.shields.io/github/actions/workflow/status/usermaneGermane/SecretSpace-Client-Linux/tests.yml?branch=main&label=tests)](https://github.com/usermaneGermane/SecretSpace-Client-Linux/actions/workflows/tests.yml)
+![Platform: Ubuntu 22.04+ | Debian 12+](https://img.shields.io/badge/platform-Ubuntu%2022.04%2B%20%7C%20Debian%2012%2B-blue)
+
+**SecretSpace is an open-source password manager, and this is its app for
+Linux.** Your vaults are encrypted on your own PC and it works offline,
+with no online account; if you want your devices in step, or a vault shared
+with other people, it syncs through a SecretSpace server you run yourself.
+Vault keys are protected with post-quantum encryption, and the same account
+opens on Linux, Windows, Android and iPhone.
+
+| | |
+|---|---|
+| ![The main window, dark, with made-up test data](docs/screenshots/main-dark.png) | ![Browser autofill on a demo page: the SecretSpace list in a login field](docs/images/browser-autofill.png) |
+
+**Install** with apt, on Ubuntu 22.04 or newer or Debian 12 or newer:
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://usermanegermane.github.io/SecretSpace-apt/secretspace.gpg \
+  | sudo tee /etc/apt/keyrings/secretspace.gpg > /dev/null
+echo "deb [signed-by=/etc/apt/keyrings/secretspace.gpg] https://usermanegermane.github.io/SecretSpace-apt stable main" \
+  | sudo tee /etc/apt/sources.list.d/secretspace.list
+sudo apt update
+sudo apt install secretspace
+```
+
+Or a `.deb` from Releases: see [Installing it](#installing-it).
+
+| SecretSpace app | Repository | How you get it |
+|---|---|---|
+| Windows | [SecretSpace-Client-Windows](https://github.com/usermaneGermane/SecretSpace-Client-Windows) | installer from Releases |
+| **Linux** | **SecretSpace-Client-Linux** (this one) | apt, or a .deb from Releases |
+| Android | [SecretSpace-Android](https://github.com/usermaneGermane/SecretSpace-Android) | APK from Releases |
+| iPhone | [SecretSpace-iOS](https://github.com/usermaneGermane/SecretSpace-iOS) | work in progress: build it yourself |
+| Browser extension (Chrome, Edge, Brave, Firefox) | [SecretSpace-Browser](https://github.com/usermaneGermane/SecretSpace-Browser) | fills from the Windows or Linux app |
+| Sync server for Windows | [SecretSpace-Server-Windows](https://github.com/usermaneGermane/SecretSpace-Server-Windows) | installer from Releases (optional) |
+| Sync server for Linux | [SecretSpace-Server-Linux](https://github.com/usermaneGermane/SecretSpace-Server-Linux) | apt, or a .deb from Releases (optional) |
+
+## SecretSpace and other password managers
+
+A rough guide to a few facts side by side (December 2026). They
+change, so check each project's own website before you choose.
+
+| | SecretSpace | Bitwarden | KeePassXC | 1Password |
+|---|---|---|---|---|
+| Open source | yes (GPL-3.0) | yes (GPL-3.0 and AGPL-3.0; some parts under its own licence) | yes (GPL) | no |
+| Sync between devices | optional, through a server you run yourself | Bitwarden's cloud, or a server you host yourself | no server: you sync the database file yourself | 1Password's cloud |
+| Online account needed | no: the account lives on your device | yes | no | yes |
+| Platforms | Windows, Linux, Android, iPhone (in progress), browser extension | Windows, macOS, Linux, Android, iOS, browser extensions, web | Windows, macOS, Linux, browser extension; phones through other KeePass apps | Windows, macOS, Linux, Android, iOS, browser extensions, web |
+| Price | free | free plan and paid plans | free | paid subscription |
+
+**Help and contributing:** [questions and ideas (Discussions)](https://github.com/usermaneGermane/SecretSpace-Client-Linux/discussions) · [reporting a security problem](SECURITY.md) · [contributing](CONTRIBUTING.md) · [what changed in each version](CHANGELOG.md).
+
+## In more detail
+
 A desktop password manager that you run entirely yourself. Your passwords
 are in encrypted vaults on your own PC (AES-256-GCM; the key comes from your
 master password and a Secret Key, through Argon2id). There is no online
@@ -8,16 +65,6 @@ step, or a vault shared with other people, you run the sync server yourself,
 on your own hardware. (The one other address it can contact is github.com,
 to see whether a newer version is out — only when you ask it to; see
 [Updates](#updates).)
-
-**Formerly PassMan.** The project was renamed to SecretSpace in November
-2026, because another password manager already uses the name PassMan. The
-names you see changed then; SecretSpace 3 (Linux 1.x) still carried the old
-name where nobody looks — in the labels its keys are made with, in the
-markers at the start of its files, in the name of its data folder. **Since
-2.0.0 nothing the app makes carries the old name.** That is why 2.0.0 has a
-new file format and converts an account from 1.x; the cryptography itself
-is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
-`secretspace` replaces it in one step.)
 
 **This README describes SecretSpace 5 for Linux** (5.3.2): SecretSpace 4
 made [post-quantum only](#secretspace-50-post-quantum-only), the same
@@ -1346,6 +1393,18 @@ file modes), `gui.py` (clipboard, window icon), `theme.py` (fonts),
 ML-DSA come from) and the new `clipboard.py` and `pq_fallback.py` differ. A
 fix to the shared logic — the vault, sync, importers — belongs in both
 repositories.
+
+## Formerly PassMan
+
+**Formerly PassMan.** The project was renamed to SecretSpace in November
+2026, because another password manager already uses the name PassMan. The
+names you see changed then; SecretSpace 3 (Linux 1.x) still carried the old
+name where nobody looks — in the labels its keys are made with, in the
+markers at the start of its files, in the name of its data folder. **Since
+2.0.0 nothing the app makes carries the old name.** That is why 2.0.0 has a
+new file format and converts an account from 1.x; the cryptography itself
+is unchanged. (Releases up to 0.9.0 were the `passman` package; installing
+`secretspace` replaces it in one step.)
 
 ## License
 
