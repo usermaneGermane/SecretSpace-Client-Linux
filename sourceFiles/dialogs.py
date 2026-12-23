@@ -238,6 +238,7 @@ def _phrase_check_dialog(app, new, password):
     wrap = shell.body
     boxes = {n: app._field(wrap, f"Word {n}") for n in CHECK_WORDS}
     err = error_label(wrap, shell.text_width)
+    busy = {"on": False}
 
     def finish():
         wrong = phrase_mismatches(new.recovery_phrase,
@@ -245,21 +246,37 @@ def _phrase_check_dialog(app, new, password):
         if wrong:
             err.configure(text="Word " + ", ".join(map(str, wrong)) +
                                (" does" if len(wrong) == 1 else " do") +
-                               " not match. Look at your paper copy again.")
+                               " not match. Look at your paper copy again.",
+                          text_color=DANGER)
             return
         if hasattr(new, "finish"):
             # A recovery or a new phrase: it says what happens (and may use
             # the network, off this thread).
             return new.finish(app, top, err)
-        try:
+        if busy["on"]:
+            return
+        busy["on"] = True
+        err.configure(text="Creating your account…", text_color=MUTED)
+
+        def save():
             account = new.save()
-            loaded = account.load_vault()
-        except Exception as e:
-            err.configure(text=str(e)); return
-        top.destroy()
-        app.open_account(account, loaded, password)
-        app.toast(f"Welcome, {account.username}! Import brings in your 2.x "
-                  "vaults.")
+            return account, account.load_vault()
+
+        def done(payload):
+            account, loaded = payload
+            if top.winfo_exists():
+                top.destroy()
+            app.open_account(account, loaded, password)
+            app.toast(f"Welcome, {account.username}! Import brings in your "
+                      "2.x vaults.")
+
+        def failed(e):
+            busy["on"] = False
+            if top.winfo_exists():
+                err.configure(text=str(e), text_color=DANGER)
+
+        # Off this thread: the login keyring may ask for its password.
+        _in_background(app, save, done, failed)
 
     def back():
         top.destroy()
@@ -275,13 +292,82 @@ def _phrase_check_dialog(app, new, password):
     boxes[CHECK_WORDS[0]].focus()
 
 
-def ask_secret_key(app, username):
+def keyring_dialog(app, username, reason):
     """
-    The Secret Key, for a PC that has not opened this account before. The
-    text typed (checked for typos), or None if the dialog is closed.
+    The login keyring cannot be read now, and it holds the key that goes
+    with the account's Secret Key. "retry", "kit" (use the Emergency Kit
+    instead) or None if the dialog is closed.
+    """
+    top = app._modal("Login keyring", 520, 360)
+    shell = dialog_shell(top, "Unlock the login keyring",
+                         f"{reason} SecretSpace needs a key from it to open "
+                         f"“{username}”. Nothing is lost.")
+    wrap = shell.body
+    note(wrap, "Press Try again. If your desktop asks for the keyring's "
+         "password, enter it: it is usually your Linux login password.",
+         shell.text_width, pady=(0, SP.m))
+    note(wrap, "If you cannot unlock it, you can enter the Secret Key from "
+         "your Emergency Kit instead.", shell.text_width, size=T.caption)
+    out = {"choice": None}
+
+    def choose(what):
+        out["choice"] = what
+        top.destroy()
+
+    app._ghost_button(shell.buttons, "Cancel", top.destroy,
+                      width=100).pack(side="left")
+    app._accent_button(shell.buttons, "Try again", lambda: choose("retry"),
+                       width=120).pack(side="right")
+    app._ghost_button(shell.buttons, "Use Emergency Kit…",
+                      lambda: choose("kit"),
+                      width=170).pack(side="right", padx=(0, SP.s))
+    top.bind("<Return>", lambda e: choose("retry"))
+    top.bind("<Escape>", lambda e: top.destroy())
+    app.root.wait_window(top)
+    return out["choice"]
+
+
+def keyring_notice(app):
+    """Told once, after the Secret Key of an account that was already here
+    was locked to this computer too (accounts._upgrade_secret)."""
+    top = app._modal("Emergency Kit", 520, 400)
+    shell = dialog_shell(top, "Keep your Emergency Kit",
+                         "Your Secret Key is now also locked to this "
+                         "computer, with a key in your login keyring. "
+                         "Someone who copies your account folder can no "
+                         "longer guess your master password from it.")
+    wrap = shell.body
+    note(wrap, "You unlock as before. But you need the Emergency Kit if the "
+         "login keyring is lost, for example after your Linux login password "
+         "was reset, or if you go back to an older SecretSpace.",
+         shell.text_width, pady=(0, SP.m))
+    note(wrap, "No kit at hand? Save it now. You can also do it later in "
+         "Settings → Security.", shell.text_width, size=T.caption)
+
+    def save():
+        top.destroy()
+        _save_kit_again(app)
+
+    app._ghost_button(shell.buttons, "I have my kit", top.destroy,
+                      width=140).pack(side="left")
+    app._accent_button(shell.buttons, "Save kit…", save,
+                       width=140).pack(side="right")
+    top.bind("<Escape>", lambda e: top.destroy())
+    return top
+
+
+def ask_secret_key(app, username, keyring=False):
+    """
+    The Secret Key, for a PC that has not opened this account before -- or
+    whose login keyring does not open now (``keyring``). The text typed
+    (checked for typos), or None if the dialog is closed.
     """
     top = app._modal("Secret Key", 480, 360)
     shell = dialog_shell(top, "Enter your Secret Key",
+                         "It is on your Emergency Kit and starts with A4- "
+                         "(A3- on a kit from SecretSpace 3; that one works "
+                         "too). It opens the account without the login "
+                         "keyring." if keyring else
                          f"This PC does not hold the Secret Key of "
                          f"“{username}” — it is new here, or it can no "
                          "longer read the copy it kept. It is on your "

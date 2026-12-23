@@ -2,6 +2,23 @@
 
 Every released version of SecretSpace-Client-Linux, newest first. Built from the [GitHub releases](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases). From 5.3.5 on, a release's text is its file in [`release-notes/`](release-notes/). Download, install and checksum notes are left out: they are on each release page. Pre-releases (test versions) are marked.
 
+## [5.3.6](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases/tag/v5.3.6) - 2026-12-23
+
+### New in 5.3.6: your Secret Key is locked to this computer
+
+- **A copied account folder is no longer enough to guess your master password** (SEC-47). SecretSpace kept your Secret Key in the account folder under your master password alone. Now it also needs a key that is in your login keyring (GNOME Keyring or KWallet), on this computer only.
+- **Nothing to do.** It happens at your next unlock, when the login keyring is open. SecretSpace tells you once. You unlock as before.
+- **Keep your Emergency Kit.** You need it if the login keyring is lost, for example after your Linux login password was reset. No kit at hand? *Settings → Security → Emergency Kit → Save kit…*
+- **If the login keyring is locked,** your desktop may ask for its password when you unlock SecretSpace. If it stays locked, SecretSpace says so and lets you try again or use the Emergency Kit.
+- **No login keyring?** SecretSpace works as before, with the Secret Key under your master password.
+- **`secretspace-cli` over SSH** needs the login keyring too. If you are not logged in at the desktop, it is usually locked, and the command line says so.
+
+**Going back to an older version:** 5.3.5 and older do not know the new way. They ask for the Secret Key from your Emergency Kit once. Your entries are not affected.
+
+Old backups of the account folder still hold the Secret Key under your master password alone. Keep them private, or delete the ones you do not need.
+
+*Works with:* Server 5.0 and 5.1, and every 5.x app. No change to the vault format or the sync. One more Ubuntu package: `python3-secretstorage`.
+
 ## [5.3.5](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases/tag/v5.3.5) - 2026-12-23
 
 ### New in 5.3.5: entries without a password

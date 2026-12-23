@@ -14,6 +14,7 @@ to load_vault / save_vault.
 import hashlib
 import json
 import os
+import threading
 import time
 import tkinter as tk  # noqa: F401  (the tests reach Tk through it)
 from types import SimpleNamespace
@@ -57,6 +58,11 @@ from vault import (active_accounts, archive_account, sort_accounts,
                    window_title)
 from version import version_string
 from entry_list import EntryList
+
+
+class WindowClosed(Exception):
+    """The window was closed while it waited for something."""
+
 
 CLIPBOARD_CLEAR_MS = 30_000     # auto-clear copied passwords after 30s
 IDLE_POLL_MS = 15_000           # how often the auto-lock timer checks in
@@ -1061,7 +1067,13 @@ class PasswordManagerGUI:
             self._holding = False
             self._hold.release()
 
+    # True while _while_drawing waits: Enter in the password field still
+    # arrives then, and must not start a second unlock.
+    _waiting = False
+
     def unlock_vault(self, secret_key_text=None):
+        if self._waiting:
+            return
         username = self._login_user
         if username and not self._hold_account(username):
             self._login_error("This account is in use: open in another "
@@ -1070,6 +1082,44 @@ class PasswordManagerGUI:
         self._unlock_vault(secret_key_text)
         if self.account is None:
             self._release_account()
+
+    def _while_drawing(self, work):
+        """
+        ``work()``, off the Tk thread, while the window keeps drawing: an
+        unlock may wait for a person who is typing the login keyring's
+        password. Clicks in the window are held back meanwhile.
+        Raises what ``work`` raises, and WindowClosed.
+        """
+        out = {}
+
+        def run():
+            try:
+                out["result"] = work()
+            except BaseException as e:           # noqa: BLE001 - raised below
+                out["error"] = e
+
+        worker = threading.Thread(target=run, daemon=True)
+        self._waiting = True
+        try:
+            self.unlock_button.configure(state="disabled", text="Unlocking…")
+            try:
+                self.login_error.grab_set()
+            except tk.TclError:
+                pass                        # a window that is not showing
+            worker.start()
+            while worker.is_alive():
+                self.root.update()
+                worker.join(0.02)
+            self.login_error.grab_release()
+            self.unlock_button.configure(state="normal",
+                                         text=self._unlock_text())
+        except tk.TclError:
+            raise WindowClosed() from None
+        finally:
+            self._waiting = False
+        if "error" in out:
+            raise out["error"]
+        return out["result"]
 
     def _unlock_vault(self, secret_key_text=None):
         username = self._login_user
@@ -1092,22 +1142,32 @@ class PasswordManagerGUI:
         converted = False
         try:
             try:
-                account = accounts.unlock(username, master_password,
-                                          secret_key_text)
+                account = self._while_drawing(lambda: accounts.unlock(
+                    username, master_password, secret_key_text))
             except accounts.NeedsConversion:
                 # An account from SecretSpace 3: the password was right. It
                 # is converted to the current format, if the user agrees --
                 # this version does not use it as it is.
                 if not conversion_ui.ask_conversion(self, username):
                     return
-                account = accounts.convert(username, master_password,
-                                           secret_key_text)
+                account = self._while_drawing(lambda: accounts.convert(
+                    username, master_password, secret_key_text))
                 converted = True
             loaded = account.load_vault()
-        except accounts.SecretKeyNeeded:
-            # A new PC, or another Windows user: the Secret Key is asked for
-            # once, from the Emergency Kit, then kept on this device.
-            typed = dialogs.ask_secret_key(self, username)
+        except WindowClosed:
+            return
+        except accounts.SecretKeyNeeded as e:
+            if e.reason:
+                # Only the login keyring is in the way: nothing is lost.
+                choice = dialogs.keyring_dialog(self, username, e.reason)
+                if choice == "retry":
+                    self.unlock_vault()
+                if choice != "kit":
+                    return
+            # A new PC, another Windows user, a lost keyring: the Secret Key
+            # is asked for once, from the Emergency Kit, then kept here.
+            typed = dialogs.ask_secret_key(self, username,
+                                           keyring=bool(e.reason))
             if typed:
                 self.unlock_vault(secret_key_text=typed)
             return
@@ -1145,6 +1205,27 @@ class PasswordManagerGUI:
         elif secret_key_text:
             self.toast("Secret Key saved on this PC — it won't be asked "
                        "for again here")
+        if not converted:
+            self._offer_keyring_notice()
+
+    def _offer_keyring_notice(self):
+        """Once per account: its Secret Key now needs this computer's login
+        keyring too, so the Emergency Kit matters."""
+        account = self.account
+        if account is None or not account.keyring_notice_due:
+            return
+        session = self._session
+
+        def show():
+            if self._session != session or self.account is not account:
+                return                      # locked meanwhile: next time
+            try:
+                account.keyring_notice_shown()
+            except OSError:
+                pass                        # told again at the next unlock
+            dialogs.keyring_notice(self)
+
+        self.root.after(700, show)
 
     def open_account(self, account, loaded, master_password):
         """After an unlock or a new account: the main window."""

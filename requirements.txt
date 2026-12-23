@@ -3,5 +3,6 @@ cryptography>=42      # AES-GCM + PBKDF2 vault encryption; ML-KEM + ML-DSA from 
 kyber-py==1.2.0       # ML-KEM-768 when cryptography is older than 49 (as deb/vendor.txt)
 dilithium-py==1.5.1   # ML-DSA-65 likewise
 argon2-cffi>=21.1     # Argon2id for 3.0 accounts (Ubuntu: python3-argon2; or cryptography>=44)
+SecretStorage>=3.3.1; sys_platform == "linux"   # the login keyring (Ubuntu: python3-secretstorage)
 customtkinter>=5.2    # modern UI toolkit
 Pillow>=10            # logo image rendering on the login screen

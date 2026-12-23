@@ -69,6 +69,9 @@ DEPENDS = [
     # Argon2id for 3.0 accounts: Ubuntu's python3-cryptography (3.4 on
     # 22.04, 41 on 24.04) predates it. In universe on both.
     "python3-argon2",
+    # The login keyring, which holds the device key (device_key.py): 3.3.1
+    # on 22.04 (main), 3.3.3 on 24.04 (universe).
+    "python3-secretstorage",
     "python3-pil",
     "python3-pil.imagetk",
     "fonts-dejavu-core",
