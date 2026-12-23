@@ -1142,8 +1142,17 @@ class PasswordManagerGUI:
         converted = False
         try:
             try:
-                account = self._while_drawing(lambda: accounts.unlock(
-                    username, master_password, secret_key_text))
+                try:
+                    account = self._while_drawing(lambda: accounts.unlock(
+                        username, master_password, secret_key_text))
+                except accounts.SealedInfoDamaged:
+                    # The password was right. Said here, and only the user
+                    # may go on without the contacts and vault names.
+                    if not dialogs.ask_forget_sealed(self, username):
+                        return
+                    account = self._while_drawing(lambda: accounts.unlock(
+                        username, master_password, secret_key_text,
+                        forget_sealed=True))
             except accounts.NeedsConversion:
                 # An account from SecretSpace 3: the password was right. It
                 # is converted to the current format, if the user agrees --

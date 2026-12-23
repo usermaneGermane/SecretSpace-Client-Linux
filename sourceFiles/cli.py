@@ -23,6 +23,7 @@ import time
 import unicodedata
 import warnings
 
+import account_crypto
 import account_lock
 import account_sync
 import accounts
@@ -359,9 +360,11 @@ def cmd_status(term, args):
     found = cli_agent.opened(username)
     if not found:
         term.out(f"{username}: locked")
-        return
-    left = max(0, int(found[1] - time.time()))
-    term.out(f"{username}: unlocked for {left // 60} min {left % 60} s more")
+    else:
+        left = max(0, int(found[1] - time.time()))
+        term.out(f"{username}: unlocked for {left // 60} min {left % 60} s "
+                 "more")
+    term.out(f"Post-quantum: {account_crypto.pq_in_use()}")
 
 
 # ---------------------------------------------------------------------------
@@ -578,7 +581,7 @@ def cmd_add(term, args):
 
 def fresh(term, account):
     """The vaults as they are now, for a change (the account is held)."""
-    account.info = accounts._read_info(account.username)
+    account.reload_info()
     return Vaults(account, term)
 
 
@@ -749,7 +752,7 @@ def cmd_sync(term, args):
         raise Problem("This account was converted and its server has not been "
                       "told yet. Sync once in the app.")
     with hold(account.username):
-        account.info = accounts._read_info(account.username)
+        account.reload_info()
         server = account_sync.logged_in(account)
         try:
             changes = account_sync.reconcile_vaults(account, server)

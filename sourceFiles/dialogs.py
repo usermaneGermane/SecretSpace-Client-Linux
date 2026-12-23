@@ -339,7 +339,7 @@ def keyring_notice(app):
     wrap = shell.body
     note(wrap, "You unlock as before. But you need the Emergency Kit if the "
          "login keyring is lost, for example after your Linux login password "
-         "was reset, or if you go back to an older SecretSpace.",
+         "was reset.",
          shell.text_width, pady=(0, SP.m))
     note(wrap, "No kit at hand? Save it now. You can also do it later in "
          "Settings → Security.", shell.text_width, size=T.caption)
@@ -354,6 +354,45 @@ def keyring_notice(app):
                        width=140).pack(side="right")
     top.bind("<Escape>", lambda e: top.destroy())
     return top
+
+
+def ask_forget_sealed(app, username) -> bool:
+    """
+    The sealed part of account.json did not open (accounts.SealedInfoDamaged):
+    say so, and what going on without it means. True only when the user
+    chose that; closing the window changes nothing.
+    """
+    top = app._modal("Account file damaged", 540, 500)
+    shell = dialog_shell(
+        top, "Part of this account's file is damaged",
+        f"The file of “{username}” on this PC has a sealed part: the vault "
+        "names, your contacts and the fingerprints you compared. It does not "
+        "open. The file is damaged, or something other than SecretSpace "
+        "changed it.")
+    wrap = shell.body
+    note(wrap, "Your password was right, and your entries are not in that "
+         "part. If you have a backup of this account's folder, press Cancel "
+         "and put its account.json back.", shell.text_width, pady=(0, SP.m))
+    note(wrap, "If you open the account without it:\n"
+         "•  your contacts are forgotten. Compare their fingerprints again "
+         "before you share with them;\n"
+         "•  vaults on your server come back when you sync. A vault that is "
+         "only on this PC cannot be opened;\n"
+         "•  sync at unlock, browser autofill and AI agents are off until "
+         "you turn them on again.", shell.text_width, pady=(0, SP.m))
+    out = {"go": False}
+
+    def go():
+        out["go"] = True
+        top.destroy()
+
+    app._ghost_button(shell.buttons, "Open without it", go,
+                      width=160).pack(side="left")
+    app._accent_button(shell.buttons, "Cancel", top.destroy,
+                       width=120).pack(side="right")
+    top.bind("<Escape>", lambda e: top.destroy())
+    app.root.wait_window(top)
+    return out["go"]
 
 
 def ask_secret_key(app, username, keyring=False):
@@ -925,10 +964,15 @@ def generator_dialog(app):
 
 def pq_hint(account) -> str:
     """The status line under Settings -> Post-quantum protection. Always on
-    from SecretSpace 5.0 (DESIGN-PQC.md §14 item 1): no switch any more."""
+    from SecretSpace 5.0 (DESIGN-PQC.md §14 item 1): no switch any more.
+    Ends with the code that does the work here (SEC-54)."""
     if not account_crypto.pq_available():
         return ("This SecretSpace has no post-quantum cryptography (it needs "
                 "cryptography 49 or newer).")
+    return f"{_pq_state(account)} In use: {account_crypto.pq_in_use()}."
+
+
+def _pq_state(account) -> str:
     if not account.server:
         return ("Always on. Your post-quantum keys are published when this "
                 "account goes on a server.")
