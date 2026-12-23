@@ -1291,6 +1291,31 @@ SecretSpace 3, 2.x SecretSpace 4. From 5.0.0 every SecretSpace app and
 server has the same version number, so Linux went from 2.15 straight to
 5.0.
 
+## Releasing
+
+1. In the version's pull request, bump `sourceFiles/version.py` and add
+   `release-notes/X.Y.Z.md` (the release's text; see
+   [release-notes/README.md](release-notes/README.md)).
+2. Merge it, then push the tag of the merged commit on `main` (no need to
+   wait for its tests),
+   `git tag -a vX.Y.Z -m "SecretSpace X.Y.Z" <sha> && git push origin vX.Y.Z`.
+3. GitHub does the rest (`.github/workflows/release.yml`): it checks that the
+   tag matches `version.py`, that the commit is on `main` and that every test
+   job on it passed (waiting for them if they are still running), takes the
+   `secretspace-deb` artifact of that tests run, so the released file is the
+   tested one, writes `SHA256SUMS.txt`, uploads both to a draft release,
+   downloads and checks them, and only then publishes it as **Latest**. Any
+   failure leaves a draft; a published release is never changed. Then it
+   starts the [apt repository](https://github.com/usermaneGermane/SecretSpace-apt)'s
+   publish run and waits until it serves the new package (with the
+   `APT_DISPATCH_TOKEN` secret, a fine-grained token with Actions read and
+   write on SecretSpace-apt; without it the repository's daily 04:17 UTC run
+   picks the release up).
+
+A version with a pre-release tag (`vX.Y.Z-alpha.N`) is published as a
+*Pre-release*, not Latest, and apt does not get it. To run it again for a
+tag, `gh workflow run release.yml -f tag=vX.Y.Z`.
+
 ## Development
 
 ```
