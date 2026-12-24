@@ -1240,8 +1240,8 @@ with the Secret Key from your Emergency Kit.
 Ubuntu 22.04, 24.04 and 26.04 ship a `cryptography` (3.4, 41 and 46) without
 ML-KEM and ML-DSA, so there the bundled Python code does them. It is **not
 constant-time**: how long a step takes depends on the secret key in it.
-Someone who can time those steps very often and very exactly might learn
-something about the key. That is mostly a program already running on your PC;
+**The risk:** someone who can time those steps very often and very exactly
+might learn something about the key. That is mostly a program already running on your PC;
 the sync server also sees how fast the app answers, over a network and with
 much noise. We know of no such attack on SecretSpace, and have not measured
 that there is none.
@@ -1259,9 +1259,17 @@ done by the system's native libraries. Each vault key is under X25519
 post-quantum key alone opens and forges nothing today: it would take away the
 extra protection against a future quantum computer.
 
+We accept this risk on purpose: without the bundled code there would be no
+post-quantum protection on Ubuntu at all, and no syncing with a 5.x server.
+
+**When it goes away:** by itself, once your system has `cryptography` 49 or
+newer. SecretSpace takes ML-KEM (from 48) and ML-DSA (from 49) from there as
+soon as they are in it, each on its own; you change nothing. No Ubuntu up to
+26.04 has them, so in practice that means a later Ubuntu release.
+
 *Settings → Security → Post-quantum protection* and `secretspace-cli status`
-say which code is in use. SecretSpace takes ML-KEM and ML-DSA from the
-system's `cryptography` as soon as it has them (48 and 49), each on its own.
+say which code is in use: *bundled Python code, not constant-time* is what
+this section describes; *the system's cryptography library* means it is over.
 
 Everything else — syncing, the archive, revision history, 2FA codes,
 importing from other password managers, and the security notes and limits — works and
@@ -1310,7 +1318,9 @@ Nobody can open your account for you, and there is no backdoor. What opens
 it without the master password is the **12-word recovery phrase** you wrote
 down when you made the account: *Forgot your master password?* on the login
 screen. Lose the master password **and** the phrase, and the passwords are
-gone. **Make backups:** *Settings → Backup and export → Backup → Open folder* shows the
+gone. That is also so with a company's server: its admin cannot give you your
+account or your vaults back (recovery with an admin's approval is not built).
+**Make backups:** *Settings → Backup and export → Backup → Open folder* shows the
 account's folder; copy it to another drive.
 
 ## Project layout
@@ -1352,7 +1362,7 @@ of the version shown **or newer**, for Windows or Linux alike.
 | 4.3 | – | 2.1.0 | no Linux release |
 | 4.0 – 4.2 | 2.0 – 2.2 | 2.1.0 | the current account format |
 | 3.x | 1.x | 2.0.0 | the format before it; newer servers keep serving it |
-| 2.x | 0.x | any | one vault file per user; finished |
+| 2.x | 0.x | up to 5.1.8 | one vault file per user; finished. Server 5.1.9 and newer no longer syncs it |
 
 Before 5.0 the Android app had its own numbers too. It uses the same
 accounts as the Windows and Linux apps, side by side with them:
