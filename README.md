@@ -181,6 +181,13 @@ On Linux:
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
 
+## New in 5.3.8: the entry list scrolls cleanly
+
+Turning the mouse wheel quickly or dragging the scrollbar left rows empty
+or half drawn until the list stood still. It now moves as one
+piece. After a change between the light and the dark look, the old colour no
+longer shows behind rows that scroll into view.
+
 ## New in 5.3.7: autofill, AI agents and names in the account file
 
 - **Autofill** offers a login on its own site and the sites under it, no
