@@ -181,6 +181,13 @@ On Linux:
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
 
+## New in 5.3.10: the entry list scrolls cleanly, however fast
+
+The whole entry list is now drawn as one picture instead of many small
+windows, so a fast scroll no longer leaves pieces of rows behind. A thin line
+separates the rows. A vault whose file on this computer is damaged no longer
+stops the sync of the others.
+
 ## New in 5.3.9: one vault that fails no longer stops the sync
 
 A sync used to end at the first vault with a problem, and the vaults after
