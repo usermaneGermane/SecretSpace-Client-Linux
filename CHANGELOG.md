@@ -2,6 +2,16 @@
 
 Every released version of SecretSpace-Client-Linux, newest first. Built from the [GitHub releases](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases). From 5.3.5 on, a release's text is its file in [`release-notes/`](release-notes/). Download, install and checksum notes are left out: they are on each release page. Pre-releases (test versions) are marked.
 
+## [5.3.10](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases/tag/v5.3.10) - 2026-12-27
+
+### New in 5.3.10: the entry list scrolls cleanly, however fast
+
+- **The entry list is drawn as one picture** (SEC-61). Each row was made of about a dozen small windows, so in a very fast scroll the rows coming in at the edge could take a moment to appear. The whole list is now put on the screen in one go.
+- **A thin line now separates the rows.** It has been part of the design since 5.3.0, but was not always shown.
+- **A vault whose file on this computer is damaged no longer stops the sync of the others** (SEC-66). SecretSpace leaves it alone, sends nothing for it, syncs the other vaults and tells you its name at the end.
+
+*Works with:* Server 5.0 and 5.1, and every 5.x app. No change to the vault format or the encryption. SecretSpace for Windows 5.3.11 has the same changes.
+
 ## [5.3.9](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases/tag/v5.3.9) - 2026-12-27
 
 ### New in 5.3.9: one vault that fails no longer stops the sync

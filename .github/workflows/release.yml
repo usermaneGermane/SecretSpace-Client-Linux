@@ -134,8 +134,14 @@ jobs:
       - name: The tested package
         run: |
           set -euo pipefail
-          run=$(gh run list -R "$REPO" --workflow tests.yml --branch main --commit "$SHA" \
-                  --status success -L 20 --json databaseId --jq '.[0].databaseId // empty')
+          # Its jobs have passed; the run itself can be marked successful a
+          # moment later.
+          for _ in $(seq 1 12); do
+            run=$(gh run list -R "$REPO" --workflow tests.yml --branch main --commit "$SHA" \
+                    --status success -L 20 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 10
+          done
           if [ -z "$run" ]; then
             echo "::error::No successful tests.yml run on main for $SHA"; exit 1
           fi
