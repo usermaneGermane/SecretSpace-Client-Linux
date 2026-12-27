@@ -29,7 +29,7 @@ def hold(text: str, seconds: float) -> None:
                           "field into a program instead: get") from None
     try:
         root.withdraw()
-        clipboard.copy(root, text)
+        clipboard.copy(root, text, secret=True)
         root.after(int(seconds * 1000), root.quit)
 
         def tick():                 # lets Ctrl+C through
