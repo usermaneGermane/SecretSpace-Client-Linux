@@ -181,6 +181,13 @@ On Linux:
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
 
+## New in 5.3.9: one vault that fails no longer stops the sync
+
+A sync used to end at the first vault with a problem, and the vaults after
+it were not synced. Now that vault is left alone, the others are synced, and
+SecretSpace says which vault was not synced and why. A sync at unlock and
+`secretspace-cli sync` do the same.
+
 ## New in 5.3.8: the entry list scrolls cleanly
 
 Turning the mouse wheel quickly or dragging the scrollbar left rows empty
