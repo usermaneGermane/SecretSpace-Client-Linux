@@ -139,7 +139,12 @@ describes each part in full:
   Members*: owner, editor or reader, a fingerprint check before the first
   share, and *Remove* gives the vault a new key and takes the copy off the
   removed member's devices at their next sync). Vault keys are signed, so
-  a dishonest server cannot slip in a key of its own.
+  a dishonest server cannot slip in a key of its own. A new key goes only to
+  members you shared this vault with or confirmed on this PC; *Check the
+  members of this vault* in **Vaults** means the server names someone else.
+- **The server does not decide about your vaults.** A vault you made or own
+  that the server no longer has stays on this PC, marked *Not on the server
+  any more*: put it back or delete it, as you like.
 - **Who changed what** (*Vaults → Activity*), a signed record in every
   vault — never of who viewed or copied a password.
 - **Recovery:** *Forgot your master password?* on the login screen opens the
@@ -576,7 +581,8 @@ now on every SecretSpace app and server has the same version number.
   the sync.
 - **Your vaults upgrade themselves.** A vault you own whose key is still
   wrapped the classic way for someone gets a new, post-quantum key at your
-  sync by itself, once every member has post-quantum keys: the same as
+  sync by itself, once every member has post-quantum keys (and, since 5.4,
+  is confirmed for that vault on this PC): the same as
   **Change key**, and the sync summary names it (*new post-quantum key
   for: …*). The *Upgrade to post-quantum* card in *Members* is gone.
 - **Signatures are required.** A vault key signed by someone whose
@@ -769,7 +775,9 @@ vault, which the server refuses (it still holds that vault for its
 members): *The server already has another vault with the id of …*, and
 nothing synced. Now such a copy is deleted at the next sync, as a removed
 member's copy is (*no longer shared with you, so removed …*), and the sync
-goes on. **Put back** is offered only for a vault you own.
+goes on. **Put back** is offered only for a vault you own. *(Since 5.4 the
+copy is kept and marked instead: only the server says that the vault is
+someone else's. The sync goes on all the same.)*
 
 ## New in 2.11: a removed member keeps no copy
 
