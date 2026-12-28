@@ -840,6 +840,11 @@ vaults, and copy the configuration into the MCP settings of your AI tool.
 - Agents can ask for a list of the entries in the chosen vaults
   (`list_entries`) and to run a command (`run_with_secrets`). They cannot
   add or change anything. Both are noted in an encrypted log on this device.
+- **Which program:** since 5.4.0 the window names the very file that will
+  run. A name like `git` is looked up on PATH only, never in the project's
+  own folder, and nothing else is started than what was shown. A command too
+  long for its box can be allowed only after its end was in sight or the
+  details were opened.
 - **What it is not:** an allowed command can do anything with what it gets,
   also send it away or write it down in a form that is not recognised. And,
   as with any password manager, a program that already runs as you is not
@@ -1216,9 +1221,12 @@ with the Secret Key from your Emergency Kit.
   needs installing. It works on X11 and, through XWayland, on Wayland. On
   X11 what SecretSpace copied disappears when SecretSpace closes. As on Windows,
   locking leaves a copied password pasteable, closing clears it at once, and
-  copied passwords are cleared after 30 seconds — but a clipboard manager
-  (GNOME or KDE clipboard history, CopyQ, …) may keep its own copy, which
-  no application can reach.
+  copied passwords are cleared after 30 seconds. Since 5.4.0 they also carry
+  the hint for password managers (`x-kde-passwordManagerHint`) that KDE's
+  clipboard history and others respect; a clipboard manager that ignores it
+  may keep its own copy, which SecretSpace cannot reach.
+- **Suspend.** After the computer was suspended the app locks, unless
+  auto-lock is turned off.
 - **Fonts.** From 1.1 the app brings its own typeface, Manrope (SIL Open
   Font License); it is copied to `~/.fonts` at the first start, which is
   how the toolkit makes a font known. Codes and fingerprints use DejaVu
@@ -1355,7 +1363,7 @@ account's folder; copy it to another drive.
 SecretSpace-Client-Linux/
 ├── sourceFiles/        the program — ported from SecretSpace-Client-Windows
 │   ├── gui.py          app shell: login, account list, lifecycle
-│   ├── clipboard.py    the clipboard, through Tk (Linux only)
+│   ├── clipboard.py    the clipboard, through Tk (Windows has its own)
 │   ├── ...             the same modules as on Windows
 │   └── tests/
 │       └── sync_server/ a copy of the server, for the end-to-end sync tests
@@ -1510,7 +1518,7 @@ forces the fallback). The 24.04 run keeps the `.deb` as the
 SecretSpace-Client-Windows's `sourceFiles/`; only `vault.py` (where data lives,
 file modes), `gui.py` (clipboard, window icon), `theme.py` (fonts),
 `version.py`, `password_generator.py`, `account_crypto.py` (where ML-KEM /
-ML-DSA come from) and the new `clipboard.py` and `pq_fallback.py` differ. A
+ML-DSA come from), `clipboard.py` and the new `pq_fallback.py` differ. A
 fix to the shared logic — the vault, sync, importers — belongs in both
 repositories.
 
