@@ -12,6 +12,7 @@ A review of the whole of SecretSpace found weak points, and this version fixes t
 - **A sync server can no longer make this app delete your own vaults**, hand back an old key or an old password, or replace your recovery copy with a false one. A vault of yours that disappears from the server stays on this computer, and you choose: put it back, or delete it.
 - **AI agents:** the window shows the exact program that will run, and that file is the one that runs. A program in the current folder never takes the place of the one you meant. *Allow* waits until you have seen the end of a long command, and secrets are also taken out of encoded output.
 - **Exporting without a password asks for your master password first.**
+- **Red buttons name what they do.** Exporting, removing a browser or a vault member and clearing an entry's history all showed a button called *Delete*.
 - **Smaller things:** no redirects are followed with your login, answers of a server have a size limit, only you can open the app's local connections, and the releases are built from fixed versions of everything they use.
 
 *Works with:* Server 5.0, 5.1 and 5.4, and every 5.x app. No change to the vault format or the encryption. Update the server to 5.4.0 too: some of the fixes are there. Restart your AI tools after the update, as they still run the old connection. SecretSpace for Windows 5.4.0 has the same fixes.
