@@ -722,16 +722,16 @@ class PasswordManagerGUI:
             self.toast("Nothing to copy", "warn")
             return
         try:
-            clipboard.copy(self.root, text)
+            clipboard.copy(self.root, text, secret=sensitive)
         except Exception:
             self.toast("Could not access clipboard", "error")
             return
         if sensitive:
             # Auto-clear so a copied password can't be pasted hours later.
             self.toast(f"{message} · clears in {CLIPBOARD_CLEAR_MS // 1000}s")
-            # NB: this clears the live clipboard only. A clipboard manager
-            # (GNOME/KDE clipboard history, CopyQ, ...) keeps its own copy
-            # that no application can reach.
+            # NB: this clears the live clipboard only. A secret carries a
+            # hint that KDE's clipboard history and others respect; a
+            # clipboard manager that ignores it keeps its own copy.
             if self._clip_job:
                 self.root.after_cancel(self._clip_job)
             self._clip_text = text
@@ -755,6 +755,13 @@ class PasswordManagerGUI:
     # ------------------------------------------------------------------
     # Idle auto-lock
     # ------------------------------------------------------------------
+    @staticmethod
+    def _time_asleep() -> float:
+        """How long this computer has been suspended since it started:
+        Python's clock stands still meanwhile, this difference does not."""
+        return time.clock_gettime(time.CLOCK_BOOTTIME) - \
+            time.clock_gettime(time.CLOCK_MONOTONIC)
+
     def _mark_activity(self, _=None):
         """Any keystroke or click counts as the user still being here."""
         self._last_activity = time.monotonic()
@@ -767,6 +774,7 @@ class PasswordManagerGUI:
         """
         self._cancel_idle_timer()
         self._mark_activity()
+        self._asleep = self._time_asleep()
         # Cached here rather than read from disk on every poll; settings_dialog
         # calls this again whenever the value changes.
         self._autolock_seconds = appconfig.autolock_minutes() * 60
@@ -785,7 +793,10 @@ class PasswordManagerGUI:
         if not self.current_user:
             return
         limit = self._autolock_seconds
-        if limit and (time.monotonic() - self._last_activity) >= limit:
+        # Suspended since: whoever opens the lid may be someone else. Not a
+        # question of idle time, which the key that woke it sets back.
+        if limit and (time.monotonic() - self._last_activity >= limit
+                      or self._time_asleep() - self._asleep > 1):
             self.lock_vault(auto=True)
             return
         self._idle_job = self.root.after(IDLE_POLL_MS, self._idle_check)

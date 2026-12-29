@@ -139,7 +139,12 @@ describes each part in full:
   Members*: owner, editor or reader, a fingerprint check before the first
   share, and *Remove* gives the vault a new key and takes the copy off the
   removed member's devices at their next sync). Vault keys are signed, so
-  a dishonest server cannot slip in a key of its own.
+  a dishonest server cannot slip in a key of its own. A new key goes only to
+  members you shared this vault with or confirmed on this PC; *Check the
+  members of this vault* in **Vaults** means the server names someone else.
+- **The server does not decide about your vaults.** A vault you made or own
+  that the server no longer has stays on this PC, marked *Not on the server
+  any more*: put it back or delete it, as you like.
 - **Who changed what** (*Vaults → Activity*), a signed record in every
   vault — never of who viewed or copied a password.
 - **Recovery:** *Forgot your master password?* on the login screen opens the
@@ -180,6 +185,16 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 5.4.0: a security release
+
+A review of the whole of SecretSpace found weak points, and this version fixes them. We know of nobody who used them. **Please update every device and the server.**
+
+- **A sync server can no longer slip a stranger into a shared vault.** A vault's new key now goes only to people you confirmed for that vault on this computer. For a vault you shared before 5.4 SecretSpace asks once, under *Vaults*: **Check the members of this vault**. Compare the fingerprint with each person, or remove them.
+- **A sync server can no longer make this app delete your own vaults**, hand back an old key or an old password, or replace your recovery copy with a false one. A vault of yours that disappears from the server stays on this computer, and you choose: put it back, or delete it.
+- **AI agents:** the window shows the exact program that will run, and that file is the one that runs. A program in the current folder never takes the place of the one you meant. *Allow* waits until you have seen the end of a long command, and secrets are also taken out of encoded output.
+- **Exporting without a password asks for your master password first.**
+- **Smaller things:** no redirects are followed with your login, answers of a server have a size limit, only you can open the app's local connections, and the releases are built from fixed versions of everything they use.
 
 ## New in 5.3.10: the entry list scrolls cleanly, however fast
 
@@ -576,7 +591,8 @@ now on every SecretSpace app and server has the same version number.
   the sync.
 - **Your vaults upgrade themselves.** A vault you own whose key is still
   wrapped the classic way for someone gets a new, post-quantum key at your
-  sync by itself, once every member has post-quantum keys: the same as
+  sync by itself, once every member has post-quantum keys (and, since 5.4,
+  is confirmed for that vault on this PC): the same as
   **Change key**, and the sync summary names it (*new post-quantum key
   for: …*). The *Upgrade to post-quantum* card in *Members* is gone.
 - **Signatures are required.** A vault key signed by someone whose
@@ -769,7 +785,9 @@ vault, which the server refuses (it still holds that vault for its
 members): *The server already has another vault with the id of …*, and
 nothing synced. Now such a copy is deleted at the next sync, as a removed
 member's copy is (*no longer shared with you, so removed …*), and the sync
-goes on. **Put back** is offered only for a vault you own.
+goes on. **Put back** is offered only for a vault you own. *(Since 5.4 the
+copy is kept and marked instead: only the server says that the vault is
+someone else's. The sync goes on all the same.)*
 
 ## New in 2.11: a removed member keeps no copy
 
@@ -832,6 +850,11 @@ vaults, and copy the configuration into the MCP settings of your AI tool.
 - Agents can ask for a list of the entries in the chosen vaults
   (`list_entries`) and to run a command (`run_with_secrets`). They cannot
   add or change anything. Both are noted in an encrypted log on this device.
+- **Which program:** since 5.4.0 the window names the very file that will
+  run. A name like `git` is looked up on PATH only, never in the project's
+  own folder, and nothing else is started than what was shown. A command too
+  long for its box can be allowed only after its end was in sight or the
+  details were opened.
 - **What it is not:** an allowed command can do anything with what it gets,
   also send it away or write it down in a form that is not recognised. And,
   as with any password manager, a program that already runs as you is not
@@ -1208,9 +1231,12 @@ with the Secret Key from your Emergency Kit.
   needs installing. It works on X11 and, through XWayland, on Wayland. On
   X11 what SecretSpace copied disappears when SecretSpace closes. As on Windows,
   locking leaves a copied password pasteable, closing clears it at once, and
-  copied passwords are cleared after 30 seconds — but a clipboard manager
-  (GNOME or KDE clipboard history, CopyQ, …) may keep its own copy, which
-  no application can reach.
+  copied passwords are cleared after 30 seconds. Since 5.4.0 they also carry
+  the hint for password managers (`x-kde-passwordManagerHint`) that KDE's
+  clipboard history and others respect; a clipboard manager that ignores it
+  may keep its own copy, which SecretSpace cannot reach.
+- **Suspend.** After the computer was suspended the app locks, unless
+  auto-lock is turned off.
 - **Fonts.** From 1.1 the app brings its own typeface, Manrope (SIL Open
   Font License); it is copied to `~/.fonts` at the first start, which is
   how the toolkit makes a font known. Codes and fingerprints use DejaVu
@@ -1347,7 +1373,7 @@ account's folder; copy it to another drive.
 SecretSpace-Client-Linux/
 ├── sourceFiles/        the program — ported from SecretSpace-Client-Windows
 │   ├── gui.py          app shell: login, account list, lifecycle
-│   ├── clipboard.py    the clipboard, through Tk (Linux only)
+│   ├── clipboard.py    the clipboard, through Tk (Windows has its own)
 │   ├── ...             the same modules as on Windows
 │   └── tests/
 │       └── sync_server/ a copy of the server, for the end-to-end sync tests
@@ -1502,7 +1528,7 @@ forces the fallback). The 24.04 run keeps the `.deb` as the
 SecretSpace-Client-Windows's `sourceFiles/`; only `vault.py` (where data lives,
 file modes), `gui.py` (clipboard, window icon), `theme.py` (fonts),
 `version.py`, `password_generator.py`, `account_crypto.py` (where ML-KEM /
-ML-DSA come from) and the new `clipboard.py` and `pq_fallback.py` differ. A
+ML-DSA come from), `clipboard.py` and the new `pq_fallback.py` differ. A
 fix to the shared logic — the vault, sync, importers — belongs in both
 repositories.
 
