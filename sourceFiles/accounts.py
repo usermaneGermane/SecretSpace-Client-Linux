@@ -520,7 +520,8 @@ class Account:
     """An unlocked account: its keys in memory, its files on disk."""
 
     def __init__(self, username: str, info: dict, keyset: dict, secret: bytes,
-                 login_key: bytes = None, old_login_key: bytes = None):
+                 login_key: bytes = None, old_login_key: bytes = None,
+                 login_seed: bytes = None):
         self.username = username
         self.info = info
         self.keyset = keyset
@@ -529,6 +530,8 @@ class Account:
         # unlock from the password and the Secret Key, so it is kept only in
         # memory, like the keys it travels with.
         self.login_key = login_key
+        # ... and what signs the login (6.0): kept exactly like it.
+        self.login_seed = login_seed
         # Only while a converted account's server has not been told yet
         # (``server_conversion_pending``): what that server still expects.
         self.old_login_key = old_login_key
@@ -1188,6 +1191,21 @@ class Account:
             info.pop("pq_keys_seen", None)
         self.save_info(info)
 
+    def login_known(self, url: str) -> bool:
+        """Has this account logged in with a signature to the server at
+        ``url`` from this device? That server then has the login's public
+        key, and one that asks for it again is not believed
+        (account_sync.LoginForgotten)."""
+        return _login_known(self.info, url)
+
+    def note_login_known(self, url: str) -> None:
+        """This server has the login's public key. Never forgotten, also when
+        the account leaves the server and comes back."""
+        if not self.login_known(url):
+            known = _logins_known(self.info)
+            self.save_info(dict(self.info,
+                                logins_known=known + [_server_name(url)]))
+
     @property
     def base_path(self) -> str:
         return self.vault_file().base_path
@@ -1214,12 +1232,12 @@ class Account:
         touched. The old keyset file is replaced, not kept: a .bak of it would
         still open with the old password.
 
-        ``before_write(sealed_keyset, login_key)`` runs before anything here
-        is written; account_sync passes one that tells the server. If it
-        raises, nothing changes on this device either, so the two can never
-        disagree about the password.
+        ``before_write(sealed_keyset, login_key, login_seed)`` runs before
+        anything here is written; account_sync passes one that tells the
+        server. If it raises, nothing changes on this device either, so the
+        two can never disagree about the password.
         """
-        sealed, login = account_crypto.reseal_with_new_password(
+        sealed, login, seed = account_crypto.reseal_with_new_password(
             self.username, self.keyset, new_password, self._secret,
             account_crypto.ARGON2_PASSES, account_crypto.ARGON2_MEMORY_KIB,
             account_crypto.ARGON2_LANES)
@@ -1231,10 +1249,10 @@ class Account:
         _put_secret(info, secret_store.protect(self._secret, self.username,
                                                new_password))
         if before_write is not None:
-            before_write(sealed, login)
+            before_write(sealed, login, seed)
         _write_text(_path(self.username, KEYSET_FILE), sealed)
         self.save_info(info)
-        self.login_key = login
+        self.login_key, self.login_seed = login, seed
 
     @property
     def keyring_notice_due(self) -> bool:
@@ -1275,6 +1293,39 @@ class Account:
             signature = ""
         return {"keyset": _read_text(_path(self.username, KEYSET_FILE)),
                 "recovery": recovery, "recovery_sig": signature}
+
+
+# ---------------------------------------------------------------------------
+# Which servers know the account's login signature (6.0)
+# ---------------------------------------------------------------------------
+def _server_name(url: str) -> str:
+    """A server for "logins_known": host, port and path, as
+    sync_client.same_server compares them."""
+    import sync_client                  # late: it is not needed to unlock
+    host, port, path = sync_client.server_identity(url)
+    return f"[{host}]:{port}{path}"
+
+
+def _logins_known(info: dict) -> list:
+    known = info.get("logins_known")
+    return [k for k in known if isinstance(k, str)] \
+        if isinstance(known, list) else []
+
+
+def _login_known(info: dict, url: str) -> bool:
+    return _server_name(url) in _logins_known(info)
+
+
+def login_known_here(username: str, keyset: dict, url: str) -> bool:
+    """:meth:`Account.login_known` for a sign-in: the account may be on this
+    device already, and is not open yet. ``keyset`` is its open one."""
+    if not account_exists(username):
+        return False
+    try:
+        return _login_known(_open_info(username, _read_any_info(username),
+                                       keyset), url)
+    except ValueError:          # damaged, which the sign-in says itself
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -1414,7 +1465,7 @@ class NewAccount:
             _write_text(os.path.join(folder, RECOVERY_FILE),
                         made["sealed_recovery"])
             account = Account(username, info, made["keyset"], made["secret_key"],
-                              made["login_key"])
+                              made["login_key"], login_seed=made["login_seed"])
             account.save_vault({"accounts": []})
             info["recovery_sig"] = account_crypto.sign_recovery(
                 made["keyset"], username, made["sealed_recovery"])
@@ -1464,8 +1515,8 @@ def unlock(username: str, password: str, secret_key_text: str = None,
         secret = typed
     else:
         secret = _stored_secret(info, username, password)
-    keyset, login = account_crypto.unlock_account(username, password, secret,
-                                                  sealed)
+    keyset, login, seed = account_crypto.unlock_account(username, password,
+                                                        secret, sealed)
     if old:
         # Right password, right Secret Key -- and an account this version
         # does not use as it is. Nothing is written until the user agrees.
@@ -1497,7 +1548,7 @@ def unlock(username: str, password: str, secret_key_text: str = None,
     if (info.get("convert") or {}).get("server"):
         old_login = account_crypto.login_key_for(username, password, secret,
                                                  sealed, account_crypto.OLD)
-    return Account(username, info, keyset, secret, login, old_login)
+    return Account(username, info, keyset, secret, login, old_login, seed)
 
 
 # ---------------------------------------------------------------------------
@@ -1587,6 +1638,7 @@ def convert(username: str, password: str, secret_key_text: str = None) -> Accoun
     account = _rewrite_old_account(username, info, made["keyset"], secret,
                                    password, made["sealed_keyset"])
     account.login_key = made["login_key"]
+    account.login_seed = made["login_seed"]
     if info.get("server"):
         account.old_login_key = made["old_login_key"]
     return account
@@ -1705,7 +1757,8 @@ def stored_secret(username: str, password: str) -> bytes:
 
 
 def adopt_from_server(username: str, me: dict, keyset: dict, secret: bytes,
-                      login_key: bytes, password: str, server: dict) -> Account:
+                      login_key: bytes, password: str, server: dict,
+                      login_seed: bytes = None) -> Account:
     """
     Write what a server holds for an account onto this device: a new device
     signing in, or this device catching up with a password changed on
@@ -1769,7 +1822,8 @@ def adopt_from_server(username: str, me: dict, keyset: dict, secret: bytes,
     _write_text(os.path.join(folder, KEYSET_FILE), me["keyset"])
     info = _receive_recovery(username, keyset, info, me.get("recovery"),
                              me.get("recovery_sig"))
-    account = Account(username, info, keyset, secret, login_key)
+    account = Account(username, info, keyset, secret, login_key,
+                      login_seed=login_seed)
     account.save_info(info)                     # last: it makes it an account
     return account
 
