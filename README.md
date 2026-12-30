@@ -123,7 +123,7 @@ describes each part in full:
   from the master password and the Secret Key through Argon2id.
 - **Several vaults** in one account (*Vaults* above the list), each with its
   own key.
-- **Sync** through your own SecretSpace Server **2.1.0** or newer
+- **Sync** through your own SecretSpace Server **6.0.0** or newer
   (*Settings → Sync and server → Set up…*; on another device *Sign in from a server*).
 - **Changing the server's address or certificate:** *Settings → Sync and server →
   Edit…* has them filled in; change one or both, *Save & sync*. No need to
@@ -185,6 +185,21 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 6.0.0: a login for one server only
+
+**Update the server and every device.** SecretSpace 6.0 syncs only with SecretSpace Server 6.0 or newer, and that server takes only apps from 6.0 on. Until both are updated a sync says so and changes nothing. Your vaults open as always.
+
+- **A login is now good for one server only.** The app signs which server it is really connected to, and the server checks that. What this app sends to one server is of no use at another.
+- **A new master password and a recovery are signed too**, by your account's own key, which only your devices have.
+- **Your account moves by itself** at the first sync with 6.0. There is nothing to type and nothing to choose. The other devices need no new sign-in.
+- **SecretSpace does not go back to the old login.** If a server says that it does not know your login any more, the app stops and asks you. That is right only when the server's admin put back a backup from before 6.0; then choose **Register again**. If nobody did, choose **Cancel**.
+- **Behind a reverse proxy** the server's admin enters the address you use, once. Until then the app shows what the server says about it.
+
+How it works is in the Windows app's README, under [Logging in to the
+server](https://github.com/usermaneGermane/SecretSpace-Client-Windows#logging-in-to-the-server-600):
+it is the same here. The signature is Ed25519, which every Ubuntu's
+`cryptography` has.
 
 ## New in 5.4.0: a security release
 
@@ -1304,7 +1319,8 @@ post-quantum key alone opens and forges nothing today: it would take away the
 extra protection against a future quantum computer.
 
 We accept this risk on purpose: without the bundled code there would be no
-post-quantum protection on Ubuntu at all, and no syncing with a 5.x server.
+post-quantum protection on Ubuntu at all, and no syncing with a server from
+5.0 on.
 
 **When it goes away:** by itself, once your system has `cryptography` 49 or
 newer. SecretSpace takes ML-KEM (from 48) and ML-DSA (from 49) from there as
@@ -1377,6 +1393,7 @@ SecretSpace-Client-Linux/
 │   ├── ...             the same modules as on Windows
 │   └── tests/
 │       └── sync_server/ a copy of the server, for the end-to-end sync tests
+│                        (sync_server_old/: older ones, for what came before)
 ├── docs/screenshots/   the pictures in this README
 ├── deb/
 │   ├── build_deb.py    builds the .deb
@@ -1392,14 +1409,15 @@ SecretSpace-Client-Linux/
 ## Compatibility
 
 **From 5.0 every SecretSpace app and server has the same version number:**
-the same 5.x works together. Before 5.0 the apps and the servers each had
+6.x works with 6.x, and 5.x with 5.x. Before 5.0 the apps and the servers each had
 their own numbers, and they did not line up: Windows 4.5 and Linux 2.4 are
 the same app. Versions in one row belong together, and each needs a server
 of the version shown **or newer**, for Windows or Linux alike.
 
 | Windows app | Linux app | Server | Worth knowing |
 |---|---|---|---|
-| 5.0 and newer | 5.0 and newer | 5.0.0 | **post-quantum only**: every device and the server on 5.0 |
+| 6.0 and newer | 6.0 and newer | 6.0.0 | **a login is good for one server only**: every device and the server on 6.0 |
+| 5.0 – 5.4 | 5.0 – 5.4 | up to 5.4.0 | post-quantum only; needs a 5.x server. Server 6.0 no longer serves it |
 | 4.6 – 4.17 | 2.5 – 2.15 | 2.1.0 | keeps what a newer version added to your vaults, even if it does not know it |
 | 4.5 | 2.4 | 2.1.0 | the web address: update every device before you use it |
 | 4.4 | 2.3 | 2.1.0 | |
@@ -1413,11 +1431,19 @@ accounts as the Windows and Linux apps, side by side with them:
 
 | Android app | Server | Worth knowing |
 |---|---|---|
-| 5.0 and newer | 5.0.0 | post-quantum only, like every 5.0 app |
+| 6.0 and newer | 6.0.0 | a login is good for one server only, like every 6.0 app |
+| 5.0 – 5.4 | 5.0.0 up to 5.4.0 | post-quantum only, like every 5.x app |
 | 0.13 – 1.3 | 2.1.0 | a removed member's copy is deleted right after unlock (from 0.13.3; before, at the next Sync) |
 | 0.1 – 0.12 | 2.1.0 | a removed member's copy stays, marked; from 0.3 an account can also live on the phone only |
 
 - **Update the server first**, then the apps.
+- **SecretSpace 6.0 needs 6.0 everywhere.** Server 6.0.0 refuses apps older
+  than 6.0, and 6.0 apps need server 6.0.0. An app that is not updated yet
+  says so and does not sync; its vaults open as always and nothing is lost.
+  Accounts move to the new login by themselves at the first sync. Make a
+  backup of the server before the update: a 5.x server must not run on a store
+  that 6.0 has used. Behind a reverse proxy the server's admin enters the
+  address the apps use, once.
 - **Android opens accounts in the current format only** (Windows 4.x /
   Linux 2.x). An account still from 3.x / 1.x is refused until a PC
   converts it. Like 4.7 / 2.6, it tells the server what it is, and it opens
@@ -1523,6 +1549,11 @@ post-quantum tests with both `cryptography`'s ML-KEM / ML-DSA and the
 fallback, held to the same vectors (`SECRETSPACE_PQ_BACKEND=fallback`
 forces the fallback). The 24.04 run keeps the `.deb` as the
 `secretspace-deb` artifact.
+
+`test_login_signature.py` moves accounts from a real 5.4 server to 6.0, and
+tries the login against dishonest servers with HTTPS certificates of their
+own; what is signed is checked against `fixtures/login-vectors.json`, which
+every app and the server share.
 
 **Staying in step with Windows.** The modules here began as copies of
 SecretSpace-Client-Windows's `sourceFiles/`; only `vault.py` (where data lives,
