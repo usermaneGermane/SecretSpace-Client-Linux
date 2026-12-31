@@ -219,7 +219,8 @@ knows the old one. Enter the new one, and after the refusal choose **Changed
 it on another device?**: SecretSpace gets the change from your server. What
 you had not synced yet is still there and goes up afterwards. SecretSpace may
 ask for the old master password too, as the Secret Key kept on this PC opens
-with it, or for the Secret Key from your Emergency Kit instead.
+with it, or for the Secret Key from your Emergency Kit instead. If the account
+was recovered with its 12 words and got a new Secret Key, enter that one.
 
 ## New in 6.0.0: a login for one server only
 
