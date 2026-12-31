@@ -11,6 +11,7 @@ crypto_utils.py / vault.py); this file never touches the cipher, it just talks
 to load_vault / save_vault.
 """
 
+import copy
 import hashlib
 import json
 import os
@@ -26,6 +27,7 @@ import ai_ui
 import browser_ui
 import accounts
 import appconfig
+import auto_sync
 import clipboard
 import changelog
 import conversion_ui
@@ -40,6 +42,7 @@ import account_sync
 import account_sync_ui
 import vaults_ui
 import recovery_ui
+import sync
 import totp
 import update_check
 import weblink
@@ -335,6 +338,8 @@ class PasswordManagerGUI:
         # to: the vault picked in the filter, or the personal one.
         self.vaults = {}
         self._saved = {}                # vault id -> its content when last saved
+        self._written = {}              # ... and a copy of it (_with_disk)
+        self.auto_sync = auto_sync.AutoSync(self)
         self.vault_filter = None        # None = all vaults
         self._entry_vault = {}          # listed entry id -> its vault's id
         self.vault_menu = None
@@ -362,6 +367,8 @@ class PasswordManagerGUI:
         # "Synced 07:31"), and that line itself.
         self._synced_at = None
         self.sync_status = None
+        # What the details pane shows (refresh_after_sync).
+        self._shown = None
         # The main window's columns, hidden (not destroyed) while Settings
         # shows as a page in their place; the page itself.
         self.main_shell = None
@@ -443,7 +450,7 @@ class PasswordManagerGUI:
     @vault.setter
     def vault(self, data):
         if data is None:                # locking: nothing stays in memory
-            self.vaults, self._saved = {}, {}
+            self.vaults, self._saved, self._written = {}, {}, {}
             self.vault_filter = None
             self._entry_vault = {}
         else:
@@ -476,21 +483,56 @@ class PasswordManagerGUI:
                 continue
             try:
                 current[vault_id] = file.load()
-                self._saved[vault_id] = self._content_mark(current[vault_id])
+                self._note_written(vault_id, current[vault_id])
             except Exception:
                 unreadable.append(file.name)
         self.vaults = current
         self._saved = {v: m for v, m in self._saved.items() if v in current}
+        self._written = {v: d for v, d in self._written.items() if v in current}
         if self.vault_filter not in self.vaults:
             self.vault_filter = None
         return unreadable
 
+    def _note_written(self, vault_id, data):
+        """``data`` is what the vault's file holds now."""
+        self._saved[vault_id] = self._content_mark(data)
+        self._written[vault_id] = copy.deepcopy(data)
+
+    def _with_disk(self, vault_id, on_disk):
+        """
+        The open vault with what a sync wrote into its file since this window
+        last read or wrote it (the sync works on its own thread): whichever
+        of the two comes second takes the other's changes in, so neither an
+        edit nor the merge is lost (sync.fold).
+        """
+        data = self.vaults[vault_id]
+        mark, before = self._content_mark(on_disk), self._saved.get(vault_id)
+        if mark == before:
+            return data                 # nobody else wrote it
+        if self._content_mark(data) in (before, mark):
+            return on_disk              # nothing changed here meanwhile
+        return sync.fold(self._written.get(vault_id) or {"accounts": []},
+                         data, on_disk)
+
     def set_vault_data(self, vault_id, data, saved=False):
-        """Replace a vault's data (a sync's merge). ``saved``: it is already
-        on disk like this."""
-        self.vaults[vault_id] = data
-        if saved:
-            self._saved[vault_id] = self._content_mark(data)
+        """Replace a vault's data. ``saved``: a sync wrote it. Then it is the
+        file that counts, which also holds what was saved while the sync
+        asked the server, and a change of this window's that is not in the
+        file yet is kept (_with_disk)."""
+        if not saved or vault_id not in self.vaults:
+            self.vaults[vault_id] = data
+            if saved:
+                self._note_written(vault_id, data)
+            return
+        with self.account.lock:
+            try:
+                on_disk = self.account.vault_file(vault_id).load()
+            except Exception:
+                on_disk = data          # unreadable: what the sync returned
+            self.vaults[vault_id] = self._with_disk(vault_id, on_disk)
+            self._note_written(vault_id, on_disk)
+        if self._content_mark(self.vaults[vault_id]) != self._saved[vault_id]:
+            self._save()
 
     def scope_ids(self):
         """The vaults the list shows: the picked one, or all of them."""
@@ -652,30 +694,46 @@ class PasswordManagerGUI:
             self._toast.destroy()
             self._toast = None
 
-    def _save(self, rekey=False):
+    def _save(self, rekey=False, by_user=True):
         """
         Write every vault that changed since it was last written, noting in
         each who changed what (changelog). A vault this account may only
         read is never written: should a change to one get this far, it is
         undone from the file.
+
+        A sync may have written the file meanwhile: what it brought is taken
+        in first (_with_disk). ``by_user``: the user changed something, so
+        "Sync after every change" has something to do (auto_sync).
         """
         try:
-            refused, newer = [], []
+            refused, newer, written = [], [], False
             for vault_id, data in list(self.vaults.items()):
                 if self._saved.get(vault_id) == self._content_mark(data):
                     continue
-                file = self.account.vault_file(vault_id)
-                if not file.can_write:
-                    self.vaults[vault_id] = (file.load() if file.has_file
-                                             else {"accounts": []})
-                    self._saved[vault_id] = self._content_mark(
-                        self.vaults[vault_id])
-                    (newer if self.account.needs_newer_app(vault_id)
-                     else refused).append(file.name)
-                    continue
-                self._note_changes(file, data)
-                file.save(data)
-                self._saved[vault_id] = self._content_mark(data)
+                with self.account.lock:
+                    file = self.account.vault_file(vault_id)
+                    if not file.can_write:
+                        self.vaults[vault_id] = (file.load() if file.has_file
+                                                 else {"accounts": []})
+                        self._note_written(vault_id, self.vaults[vault_id])
+                        (newer if self.account.needs_newer_app(vault_id)
+                         else refused).append(file.name)
+                        continue
+                    before = {"accounts": []}
+                    if file.has_file:
+                        try:
+                            before = file.load()
+                        except Exception:
+                            before = None       # damaged: written anew below
+                    if before is not None and file.has_file:
+                        data = self.vaults[vault_id] = self._with_disk(
+                            vault_id, before)
+                    self._note_changes(file, data, before)
+                    file.save(data)
+                    self._note_written(vault_id, data)
+                    written = True
+            if written and by_user:
+                self.auto_sync.changed()
             if refused:
                 # After the caller's own message, so this is the one read.
                 self.root.after(60, lambda: (
@@ -703,15 +761,14 @@ class PasswordManagerGUI:
         changed = [v for v, data in self.vaults.items()
                    if self.account.can_write(v) and moves.settle(data, arrived)]
         if changed:
-            self._save()
+            self._save(by_user=False)
         return changed
 
-    def _note_changes(self, file, data):
+    def _note_changes(self, file, data, before):
         """Add to ``data``'s change log what differs from the vault as it was
         last written. Never stops a save: a log line is worth less than the
         change it describes."""
         try:
-            before = file.load() if file.has_file else {"accounts": []}
             changelog.record(data, before, self.account.username,
                              self.account.keyset, file.hex, file.fmt)
         except Exception:
@@ -865,6 +922,12 @@ class PasswordManagerGUI:
                                         text_color=DANGER, height=20,
                                         wraplength=LOGIN_WIDTH)
         self.login_error.pack(fill="x", pady=(SP.s, SP.s))
+        # Only after a wrong password, for an account on a server.
+        self.elsewhere_button = ctk.CTkButton(
+            pad, text="Changed it on another device?", width=10, height=28,
+            command=lambda: account_sync_ui.new_password_dialog(
+                self, self._login_user), fg_color="transparent",
+            hover_color=CARD_HOVER, text_color=GREEN, font=F(T.body))
 
         self.unlock_button = self._accent_button(
             pad, self._unlock_text(), self.unlock_vault, width=LOGIN_WIDTH)
@@ -988,6 +1051,7 @@ class PasswordManagerGUI:
         self._login_user = name
         self._draw_login_tiles(accounts.list_accounts())
         self._pw_label.configure(text=self._password_label())
+        self.elsewhere_button.pack_forget()
         self._cancel_lockout_timer()
         wait = lockout.remaining(name)
         if wait:
@@ -1001,6 +1065,13 @@ class PasswordManagerGUI:
     def _unlock_text(self):
         # The account is named above the field ("Master password for ...").
         return "Unlock"
+
+    def _offer_elsewhere(self, username):
+        """A wrong master password may be the one from before: it was
+        changed on another device, and this PC has not heard of it."""
+        self.elsewhere_button.pack_forget()
+        if accounts.server_of(username):
+            self.elsewhere_button.pack(pady=(0, SP.s), after=self.login_error)
 
     def _begin_lockout(self, username, seconds):
         """Disable unlocking and tick down the remaining wait."""
@@ -1200,6 +1271,7 @@ class PasswordManagerGUI:
                     and msg.startswith("Wrong master password")):
                 self._login_error(msg)    # a real file problem, not a typo
                 return
+            self._offer_elsewhere(username)
             wait = lockout.record_failure(username)
             if wait:
                 self._begin_lockout(username, wait)
@@ -1256,9 +1328,10 @@ class PasswordManagerGUI:
         self._session += 1
         self.account = account
         self._synced_at = None
-        self.vaults, self._saved, self.vault_filter = {}, {}, None
-        self.vault = loaded                         # the personal vault
-        self._saved[account.personal_id] = self._content_mark(loaded)
+        self.vaults, self._saved, self._written = {}, {}, {}
+        self.vault_filter = None
+        self.vaults[account.personal_id] = loaded
+        self._note_written(account.personal_id, loaded)
         unreadable = self.load_vaults()             # and every other one
         self.master_password = master_password
         self.current_user = account.username
@@ -1305,6 +1378,9 @@ class PasswordManagerGUI:
         account = getattr(self, "account", None)
         if not (account_sync.sync_on_unlock(account) if account
                 else sync_client.sync_on_unlock(self.vault)):
+            waiting = getattr(self, "auto_sync", None)
+            if waiting is not None:
+                waiting.unlocked()      # "Sync after every change"
             if account is not None and account.server:
                 # Always, setting or not (owner, 2026-11-30): a vault this
                 # account was removed from goes now, not at the next Sync.
@@ -1479,6 +1555,8 @@ class PasswordManagerGUI:
         account = getattr(self, "account", None)
         if account is None or not account.server:
             return "This PC only"
+        if self.auto_sync.status:
+            return self.auto_sync.status
         return synced_text(self._synced_at or last_synced(account.username))
 
     def sync_finished(self, kind):
@@ -1486,8 +1564,13 @@ class PasswordManagerGUI:
         through moves the side bar's "Synced" time on."""
         if kind == "info":
             self._synced_at = time.time()
+        self.show_sync_status()
+
+    def show_sync_status(self):
         if self.sync_status is not None and self.sync_status.winfo_exists():
-            self.sync_status.configure(text=self._sync_status_text())
+            text = self._sync_status_text()
+            self.sync_status.configure(text=text,
+                                       height=40 if "\n" in text else 28)
 
     def _type_to_search(self, char):
         """A letter typed in the list goes on in the search box."""
@@ -1575,10 +1658,27 @@ class PasswordManagerGUI:
             return ""
         return self.vault_name(self._entry_vault.get(acc["id"]))
 
-    def refresh_account_list(self, top=False):
+    def refresh_after_sync(self):
+        """After a sync, which nobody may have asked for: the open entry is
+        drawn again only when it changed, so a password shown stays shown
+        and the pane stays where it was scrolled to."""
+        self.refresh_account_list(keep_detail=True)
+
+    def _detail_mark(self):
+        """Everything the details pane shows, to compare."""
+        acc = self._selected_entry()
+        if acc is None:
+            return None
+        home = self._entry_vault.get(acc["id"])
+        return self._content_mark([
+            acc, self.vault_name(home), len(self.vaults),
+            self.account.is_shared(home), self.account.can_write(home)])
+
+    def refresh_account_list(self, top=False, keep_detail=False):
         """List the entries again (after a change, a search, a sort, a
         vault picked). Builds no row: the list's rows show whatever entries
-        are on screen. ``top``: start at the top (another vault)."""
+        are on screen. ``top``: start at the top (another vault).
+        ``keep_detail``: see refresh_after_sync."""
         self._refresh_vault_menu()
 
         accounts, stored = [], 0
@@ -1609,7 +1709,9 @@ class PasswordManagerGUI:
         if self._selected_id not in {a["id"] for a in accounts}:
             self._selected_id = accounts[0]["id"] if accounts else None
 
-        self._show_detail()
+        if not keep_detail or self._shown is None \
+                or self._shown != self._detail_mark():
+            self._show_detail()
         if not accounts:
             self.entry_list.show_empty(
                 lambda parent: self._empty_state(parent, filtered=bool(q)))
@@ -1695,6 +1797,7 @@ class PasswordManagerGUI:
         for w in self.detail.winfo_children():
             w.destroy()
         acc = self._selected_entry()
+        self._shown = self._detail_mark()
         if acc is None:
             box = ctk.CTkFrame(self.detail, fg_color="transparent")
             box.place(relx=0.5, rely=0.5, anchor="center")
@@ -2303,6 +2406,8 @@ class PasswordManagerGUI:
         self._cancel_totp()
         self._close_ai()
         self._session += 1
+        if getattr(self, "auto_sync", None) is not None:
+            self.auto_sync.locked()
         # Every change is saved as it is made, so this save is only a safety
         # net -- and while a sync runs it would be a hazard: it could land
         # after the sync wrote the merged vault and put the pre-merge copy
@@ -2310,6 +2415,8 @@ class PasswordManagerGUI:
         # other PC's changes.
         if self.master_password and self.current_user and not self._syncing:
             self._save()
+        if getattr(self, "account", None) and self.master_password:
+            self.account.close()        # a sync still running writes no more
         # A copied password outlives the lock: the usual auto-clear timer
         # keeps running, so it can still be pasted until that fires.
         self.vault = self.master_password = self.current_user = None
