@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     # A stuck apt mirror once held a job for over ten minutes; the suite
     # itself takes about 12 minutes on 3.10 (5.1.4).
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -35,7 +35,7 @@ jobs:
       - name: Every source module imports
         run: python -c "import sys; sys.path.insert(0, 'sourceFiles'); import gui"
       - name: Run the tests
-        run: xvfb-run -a python -m pytest -q
+        run: xvfb-run -a python -m pytest -q --durations=20
 
   smoke:
     # The real app on a virtual display: unlock, copy, clear, screenshots.
@@ -67,7 +67,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Build, install and the whole suite on the system's Python: over 15
     # minutes on Ubuntu 22.04 since 5.1.4.
-    timeout-minutes: 35
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -116,7 +116,7 @@ jobs:
           grep -q '"path": "/usr/bin/secretspace-cli"' /usr/lib/mozilla/native-messaging-hosts/io.github.usermanegermane.secretspace.json
           grep -q jkeciohlhokpbbenpjfkdliecelbapfm /etc/opt/chrome/native-messaging-hosts/io.github.usermanegermane.secretspace.json
       - name: The tests, on the system's Python, Tk, cryptography and Pillow
-        run: PYTHONPATH=/usr/lib/secretspace/lib xvfb-run -a /usr/bin/python3 -m pytest -q
+        run: PYTHONPATH=/usr/lib/secretspace/lib xvfb-run -a /usr/bin/python3 -m pytest -q --durations=20
       - name: Post-quantum from the bundled fallback (Ubuntu's cryptography has none)
         run: |
           /usr/bin/python3 -I - <<'EOF'
