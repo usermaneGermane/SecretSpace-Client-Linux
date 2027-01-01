@@ -125,6 +125,8 @@ describes each part in full:
   own key.
 - **Sync** through your own SecretSpace Server **6.0.0** or newer
   (*Settings → Sync and server → Set up…*; on another device *Sign in from a server*).
+  Every change is synced by itself *(6.0.1)*, and the **Sync** button does it
+  at once.
 - **Changing the server's address or certificate:** *Settings → Sync and server →
   Edit…* has them filled in; change one or both, *Save & sync*. No need to
   disconnect and no token (the token only creates an account on a server).
@@ -153,8 +155,8 @@ describes each part in full:
 - **Importing 0.x / 2.x vaults** with their history and archive.
 
 Not in 1.0: a company setup (admin console, invites), adding someone before
-they have an account, moving an entry between vaults, and *Sync when I
-unlock* (0.x has it; here you press **Sync**).
+they have an account, and moving an entry between vaults. (Moving came in a
+later version, and so did *Sync when I unlock* and *Sync after every change*.)
 
 On Linux:
 
@@ -185,6 +187,40 @@ On Linux:
 
 They sit beside the `vault` folder described under *Where your data lives*,
 which holds 0.x vaults and is only read, for *Import*.
+
+## New in 6.0.1: syncs by itself
+
+- **A sync after every change.** Three seconds after you add, edit, archive, restore, delete, move or import something, SecretSpace syncs by itself. It does so quietly: only the *Synced* time moves on. *Settings → Sync and server → Sync after every change*, on until you turn it off, on this PC only.
+- **It never asks in the middle of your work.** When the same entry was changed on two devices, the question waits until you press **Sync**. When the server cannot be reached, the status says *Not synced yet, will try again*, and SecretSpace tries again every five minutes and after the next unlock.
+- **No edit is lost to a sync.** Something you saved while a sync was running could be overwritten by what the sync brought. That is fixed for every sync, also the one behind the button.
+- **Log out of this device** takes the place of *Delete this account* for an account on a server (*Settings → Backup and export*). It syncs first. If something is only on this PC, it says what would be lost before anything is removed. The account stays on your server and on your other devices.
+- **Changed your master password on another device?** After a wrong master password the login screen offers **Changed it on another device?**: enter the new one, and SecretSpace gets it from your server. It may ask for the old one too, or for the Secret Key. You no longer have to remove the account and sign in again.
+
+The server stays on 6.0.0 and the browser extension on 5.4.0.
+
+**When it syncs.** By itself, three seconds after the last change you made, and
+whenever you press **Sync**. *Settings → Sync and server* has two switches, both
+for this PC only: *Sync after every change* (on until you turn it off) and
+*Sync when I unlock* (off until you turn it on), which also brings what your
+other devices changed. While the server cannot be reached, the status next to
+your account's name says *Not synced yet, will try again*. When the server
+refuses the login, SecretSpace says so once and does not try again by itself
+until the next unlock or until you press **Sync**.
+
+**Log out of this device** *(6.0.1)*. *Settings → Backup and export → Log out…*
+removes an account that is on a server from this PC. It asks for the master
+password, syncs, and compares every vault with the server's. Is something only
+on this PC, or did the sync fail, then it says what would be lost and removes
+nothing until you choose **Log out anyway**. To come back, *Sign in from a
+server* with your Secret Key.
+
+**The master password was changed on another device** *(6.0.1)*. This PC still
+knows the old one. Enter the new one, and after the refusal choose **Changed
+it on another device?**: SecretSpace gets the change from your server. What
+you had not synced yet is still there and goes up afterwards. SecretSpace may
+ask for the old master password too, as the Secret Key kept on this PC opens
+with it, or for the Secret Key from your Emergency Kit instead. If the account
+was recovered with its 12 words and got a new Secret Key, enter that one.
 
 ## New in 6.0.0: a login for one server only
 

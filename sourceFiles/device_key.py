@@ -79,6 +79,20 @@ def get(username: str, wanted_id: str, prompt: bool = True) -> bytes:
         call, username, prompt, lambda key: key_id(key) == wanted_id))
 
 
+def is_gone(username: str, wanted_id: str) -> bool:
+    """Was the keyring read, and does it not hold this key? Nobody is asked
+    anything, and "cannot be read now" is no yes."""
+    try:
+        _run(lambda call: _find(
+            call, username, False, lambda key: key_id(key) == wanted_id),
+            QUIET_SECONDS)
+    except Missing:
+        return True
+    except NotReady:
+        pass
+    return False
+
+
 def get_or_create(username: str, prompt: bool = True) -> bytes:
     """
     The account's device key, made now if the keyring has none. A new one

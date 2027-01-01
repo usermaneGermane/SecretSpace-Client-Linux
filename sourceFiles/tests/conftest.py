@@ -27,3 +27,18 @@ def no_real_keyring(monkeypatch):
 
     monkeypatch.setattr(device_key, "_library", none)
     monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/bus")
+
+
+@pytest.fixture(autouse=True)
+def error_boxes(monkeypatch):
+    """What the dialogs' error boxes said (SEC-104), instead of the windows
+    themselves."""
+    try:
+        import widgets
+    except ImportError:                     # no tkinter here
+        yield []
+        return
+    said = []
+    monkeypatch.setattr(widgets, "error_box",
+                        lambda form, message: said.append(message))
+    yield said
