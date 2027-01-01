@@ -54,18 +54,18 @@ def test_the_old_password_is_asked_for_and_enough(kept, ring):
     assert accounts.unlock("alice", NEW) and ring.prompts == 0
 
 
-def test_a_wrong_old_password_is_said_as_that(kept):
+def test_a_wrong_old_password_is_said_as_that(kept, error_boxes):
     before = files(accounts.account_dir("alice"))
     try_password(kept, NEW)
     top, fields = dialog(kept, NEW, "not the old one")
     failures = lockout.failures("alice")
     press(top, "Unlock")
-    assert "The old master password is not right." in refused(kept, top)
+    assert "The old master password is not right." in refused(kept, error_boxes)
     assert lockout.failures("alice") == failures + 1
     assert files(accounts.account_dir("alice")) == before
 
 
-def test_a_locked_keyring_is_not_a_wrong_password(kept, ring):
+def test_a_locked_keyring_is_not_a_wrong_password(kept, ring, error_boxes):
     try_password(kept, NEW)
     ring.locked, ring.answer = True, False
     assert accounts.secret_needs("alice") == accounts.OLD_PASSWORD
@@ -74,7 +74,7 @@ def test_a_locked_keyring_is_not_a_wrong_password(kept, ring):
     assert len(fields) == 3
     failures = lockout.failures("alice")
     press(top, "Unlock")
-    said = refused(kept, top)
+    said = refused(kept, error_boxes)
     assert device_key.LOCKED in said and "Unlock it and try again" in said
     assert "not right" not in said and lockout.failures("alice") == failures
     ring.answer = True                          # the prompt is answered
