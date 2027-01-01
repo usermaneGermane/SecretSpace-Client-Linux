@@ -2,7 +2,7 @@
 
 Every released version of SecretSpace-Client-Linux, newest first. Built from the [GitHub releases](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases). From 5.3.5 on, a release's text is its file in [`release-notes/`](release-notes/). Download, install and checksum notes are left out: they are on each release page. Pre-releases (test versions) are marked.
 
-## [6.0.1](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases/tag/v6.0.1) - 2026-12-31
+## [6.0.1](https://github.com/usermaneGermane/SecretSpace-Client-Linux/releases/tag/v6.0.1) - 2027-01-01
 
 ### New in 6.0.1: syncs by itself
 
@@ -11,6 +11,7 @@ Every released version of SecretSpace-Client-Linux, newest first. Built from the
 - **No edit is lost to a sync.** Something you saved while a sync was running could be overwritten by what the sync brought. That is fixed for every sync, also the one behind the button.
 - **Log out of this device** takes the place of *Delete this account* for an account on a server (*Settings → Backup and export*). It syncs first. If something is only on this PC, it says what would be lost before anything is removed. The account stays on your server and on your other devices.
 - **Changed your master password on another device?** After a wrong master password the login screen offers **Changed it on another device?**: enter the new one, and SecretSpace gets it from your server. It may ask for the old one too, or for the Secret Key. You no longer have to remove the account and sign in again.
+- **Errors are a popup now.** What is wrong in a form, such as the format of an address, was written below the last field, where it was easily missed. It now shows in a box over the form.
 
 *Works with:* Server 6.0.0 and newer, and every 6.x app (Windows, Linux, Android, iPhone). The server stays on 6.0.0 and the browser extension on 5.4.0. No change to the vault format or its encryption. Restart your AI tools after the update, as they still run the old connection.
 
